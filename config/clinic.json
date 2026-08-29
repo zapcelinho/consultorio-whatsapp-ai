@@ -1,0 +1,15 @@
+{
+  "clinicName": "Dra. Stephanie Begliomini",
+  "address": "Rua Quinze de Novembro, 304 - Centro, Sao Vicente - SP, em frente a loja Caedu",
+  "hours": "Segunda a sexta, das 9h as 18h. Sabado, das 9h as 14h. Fechado aos domingos.",
+  "paymentMethods": "Dinheiro, debito, credito, Pix e boleto (boleto sujeito a analise de credito)",
+  "defaultProfessionalName": "Dra. Stephanie",
+  "specialistRules": [
+    {
+      "professionalName": "Dra. Patricia",
+      "specialty": "Ortodontia",
+      "dentistPersonId": 5112614079234048,
+      "triggerKeywords": ["aparelho", "ortodontia", "manutencao de aparelho", "colocar aparelho", "tirar aparelho"]
+    }
+  ]
+}

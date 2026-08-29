@@ -1,0 +1,2815 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Agente IA</title>
+<link rel="icon" id="favicon" href="" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #F3F7F6; --card: #FFFFFF; --teal: #0E5C63; --teal-dark: #0A4348;
+    --amber: #DB8A2C; --amber-dark: #B96F1B; --text: #1C2B2C; --muted: #5B7072;
+    --border: #DCE6E5; --success: #2F8F5B; --success-bg: #EAF6EF;
+    --error: #C0432B; --error-bg: #FCEBE7; --ghost-bg: #EEF4F3;
+  }
+  body.dark {
+    --bg: #1B1C1E; --card: #26272A; --teal: #4FB3AC; --teal-dark: #3B928C;
+    --amber: #E5A24A; --amber-dark: #D68B2A; --text: #E9EAEC; --muted: #9A9CA2;
+    --border: #38393D; --success: #3FB077; --success-bg: #1E2E26;
+    --error: #E06A52; --error-bg: #332321; --ghost-bg: #2E2F33;
+  }
+  /* Scrollbars discretos e escuros (Chrome/Edge/Safari) */
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 100px; border: 2px solid var(--bg); background-clip: padding-box; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--muted); background-clip: padding-box; }
+  /* Firefox */
+  * { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: 'Inter', sans-serif; -webkit-font-smoothing: antialiased; transition: background 0.15s ease, color 0.15s ease; }
+
+  /* ---------- Casca do app: barra de icones (estilo WhatsApp Web) + main ---------- */
+  /* 100dvh depois de 100vh (nao no lugar dele) - navegadores que nao
+     entendem "dvh" ignoram essa linha e ficam so com 100vh; os que
+     entendem usam 100dvh, que desconta a barra de endereco/teclado do
+     celular. Sem isso, a tela ficava "cortada" no celular porque 100vh
+     conta um viewport MAIOR do que o espaco realmente visivel quando o
+     Chrome/Safari mostra a barra de navegacao. */
+  .app-shell { display: flex; height: 100vh; height: 100dvh; overflow: hidden; }
+  .wa-icon-rail {
+    width: 64px; flex-shrink: 0; height: 100vh; height: 100dvh; background: #202c33;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    padding: 14px 0; position: relative; z-index: 40;
+  }
+  .wa-icon-rail-btn {
+    width: 46px; height: 46px; border: none; background: none; color: #aebac1;
+    font-size: 27px; border-radius: 10px; cursor: pointer; display: flex;
+    align-items: center; justify-content: center; transition: background 0.12s ease, color 0.12s ease;
+    flex-shrink: 0;
+  }
+  .wa-icon-rail-icon { display: block; line-height: 1; }
+  .wa-icon-rail-label { display: none; font-size: 10px; font-weight: 600; margin-top: 3px; line-height: 1.1; white-space: nowrap; }
+  .wa-icon-rail-btn:hover { background: #2a3942; color: #e9edef; }
+  .wa-icon-rail-btn.active { background: #2a3942; color: #00a884; }
+  .wa-icon-rail-btn.pausado { color: var(--error); }
+  .wa-icon-rail-spacer { flex: 1; }
+  .wa-icon-rail-settings-wrap { position: relative; flex-shrink: 0; }
+  .wa-icon-rail .settings-panel { top: auto; bottom: 0; left: calc(100% + 8px); right: auto; }
+  @media (max-width: 480px) { .wa-icon-rail .settings-panel { left: auto; right: calc(100% + 8px); } }
+
+  main { flex: 1; min-width: 0; height: 100vh; height: 100dvh; overflow-y: auto; max-width: 1240px; margin: 0 auto; padding: 20px 24px 64px; }
+  /* Quando o Chat esta ativo, o main perde o limite de largura/margem e vira
+     tela cheia de verdade, igual o WhatsApp Web original - sem isso, o
+     painel de chat fica com cara de "cartao" pequeno no meio da tela. */
+  main.chat-ativo {
+    max-width: none; margin: 0; padding: 0; overflow: hidden;
+    display: flex; flex-direction: column;
+  }
+  /* Banners (desconectado, pausa global, notificacoes) ficam com sua altura
+     natural no topo; o resto (#view-chat) SEMPRE ocupa exatamente o que
+     sobra - nunca estoura 100vh, entao nunca cria barra de rolagem na
+     pagina, seja qual for a combinacao de banners visiveis no momento. */
+  main.chat-ativo #view-chat { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  main.chat-ativo .wa-panel-wrap { border: none; border-radius: 0; margin: 0 !important; flex: 1; min-height: 0; }
+  main.chat-ativo .wa-panel { height: auto; flex: 1; min-height: 0; }
+  main.chat-ativo #notificacoes-container { padding: 0 16px; margin-top: 10px; flex-shrink: 0; }
+  main.chat-ativo .banner-desconectado,
+  main.chat-ativo .global-pause-banner.ativo { margin: 10px 16px 0; flex-shrink: 0; }
+
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; position: sticky; top: 0; z-index: 20; background: var(--bg); padding: 20px 0 4px; }
+  .settings-wrap { position: relative; flex-shrink: 0; }
+  .settings-btn { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--border); background: var(--card); font-size: 17px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: border-color 0.15s ease, transform 0.1s ease; }
+  .settings-btn:hover { border-color: var(--teal); }
+  .topbar-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .global-pause-btn { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--border); background: var(--card); font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: border-color 0.15s ease; color: var(--text); }
+  .global-pause-btn:hover { border-color: var(--teal); }
+  .global-pause-btn.pausado { background: var(--error); border-color: var(--error); color: white; }
+  .global-pause-banner {
+    display: none; align-items: center; gap: 10px; background: var(--error-bg); border: 1px solid var(--error);
+    color: var(--text); border-radius: 12px; padding: 10px 16px; margin-bottom: 20px; font-size: 13.5px; font-weight: 600;
+  }
+  .global-pause-banner.ativo { display: flex; }
+  .global-pause-banner button { margin-left: auto; }
+  .settings-panel { position: absolute; top: 48px; right: 0; background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px; width: 260px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 8px 24px rgba(0,0,0,0.12); }
+  .settings-divider { height: 1px; background: var(--border); margin: 4px 0; }
+  .settings-custos { display: flex; flex-direction: column; gap: 8px; }
+  .settings-custo-row { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; color: var(--muted); }
+  .settings-custo-row .custo-valor { font-family: 'Fraunces', serif; font-size: 15px; font-weight: 600; color: var(--teal-dark); }
+  .settings-panel .custo-sub { text-align: right; margin-top: -4px; }
+  @media (max-width: 480px) { .settings-panel { width: 220px; } }
+  .toggle-btn {
+    display: flex; align-items: center; gap: 8px; background: var(--card); border: 1px solid var(--border);
+    border-radius: 100px; padding: 6px 12px 6px 6px; cursor: pointer; font-size: 12.5px; font-weight: 600;
+    color: var(--muted); transition: color 0.15s ease;
+  }
+  .toggle-btn .switch {
+    width: 34px; height: 20px; border-radius: 100px; background: var(--border); position: relative; flex-shrink: 0;
+    transition: background 0.15s ease;
+  }
+  .toggle-btn .switch::after {
+    content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
+    background: white; transition: transform 0.15s ease; box-shadow: 0 1px 2px rgba(0,0,0,0.25);
+  }
+  .settings-action-btn {
+    display: flex; align-items: center; gap: 8px; background: var(--card); border: 1px solid var(--border);
+    border-radius: 100px; padding: 6px 14px; cursor: pointer; font-size: 12.5px; font-weight: 600;
+    color: var(--muted); transition: color 0.15s ease, border-color 0.15s ease; text-align: left; width: 100%;
+  }
+  .settings-action-btn:hover { color: var(--teal-dark); border-color: var(--teal); }
+  .toggle-btn.on { color: var(--teal-dark); }
+  .toggle-btn.on .switch { background: var(--teal); }
+  .toggle-btn.on .switch::after { transform: translateX(14px); }
+  header { padding: 32px 24px 8px; max-width: 1000px; margin: 0 auto; }
+  header .eyebrow { font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--amber-dark); font-weight: 600; margin-bottom: 8px; }
+  h1 { font-family: 'Fraunces', serif; font-weight: 600; font-size: 30px; margin: 0 0 6px; color: var(--teal-dark); }
+  header p { color: var(--muted); margin: 0; font-size: 15px; }
+  /* regra de "main" movida pra perto do .app-shell, no topo do <style> */
+  .btn-voltar { background: transparent; border: none; color: var(--teal); font-size: 14px; font-weight: 600; cursor: pointer; padding: 8px 0; margin-bottom: 12px; }
+  .page-toggle { display: inline-flex; background: var(--ghost-bg); border-radius: 100px; padding: 4px; gap: 2px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .page-toggle::-webkit-scrollbar { display: none; }
+  .page-toggle-btn { background: none; border: none; padding: 9px 20px; border-radius: 100px; font-family: inherit; font-size: 13.5px; font-weight: 600; color: var(--muted); cursor: pointer; transition: background 0.15s ease, color 0.15s ease; white-space: nowrap; flex-shrink: 0; }
+  .page-toggle-btn.active { background: var(--teal); color: white; }
+  .page-toggle-btn:not(.active):hover { color: var(--text); }
+  .reorder-list { display: flex; flex-direction: column; gap: 14px; margin-bottom: 24px; }
+  .reorder-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; transition: opacity 0.15s ease, border-color 0.15s ease; }
+  .reorder-card.arrastando { opacity: 0.35; }
+  .reorder-card.arraste-sobre { border-color: var(--teal); }
+  .reorder-card-header { display: flex; align-items: center; gap: 12px; padding: 18px 20px; cursor: pointer; }
+  .reorder-card-header h2 { flex: 1; margin: 0; }
+  .drag-handle { cursor: grab; color: var(--muted); font-size: 15px; user-select: none; padding: 4px; line-height: 1; letter-spacing: -2px; }
+  .drag-handle:active { cursor: grabbing; }
+  .reorder-toggle-btn { background: none; border: none; color: var(--muted); font-size: 13px; cursor: pointer; padding: 4px 6px; transition: transform 0.15s ease; }
+  .reorder-card:not(.colapsado) .reorder-toggle-btn { transform: rotate(90deg); }
+  .reorder-card-body { padding: 0 20px 22px; display: flex; flex-direction: column; gap: 16px; }
+  .reorder-card.colapsado .reorder-card-body { display: none; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 24px; display: flex; flex-direction: column; gap: 16px; }
+  .card h2 { font-family: 'Fraunces', serif; font-size: 20px; font-weight: 600; margin: 0; color: var(--teal-dark); }
+  .card .desc { color: var(--muted); font-size: 14px; margin: 0; line-height: 1.5; }
+  label { font-size: 13px; font-weight: 500; color: var(--muted); }
+  input[type="date"], input[type="text"] { font-family: inherit; font-size: 14px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); color: var(--text); background: var(--card); width: 100%; }
+  body.dark input[type="date"], body.dark input[type="text"] { color-scheme: dark; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  button { font-family: inherit; font-size: 14px; font-weight: 600; padding: 10px 16px; border-radius: 8px; border: none; cursor: pointer; transition: opacity 0.15s ease; }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-primary { background: var(--teal); color: white; }
+  .btn-primary:hover:not(:disabled) { background: var(--teal-dark); }
+  .btn-confirm { background: var(--amber); color: white; }
+  .btn-confirm:hover:not(:disabled) { background: var(--amber-dark); }
+  .btn-small { padding: 5px 10px; font-size: 12px; }
+  .btn-ghost { background: var(--ghost-bg); color: var(--teal-dark); }
+  .select-all-row { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+  .list { border-top: 1px solid var(--border); padding-top: 12px; display: flex; flex-direction: column; gap: 10px; max-height: 420px; overflow-y: auto; }
+  .patient { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 13px; display: flex; gap: 10px; }
+  .patient .checkbox-col { padding-top: 2px; }
+  .patient .checkbox-col input { width: 16px; height: 16px; accent-color: var(--teal); }
+  .patient .content-col { flex: 1; min-width: 0; }
+  .patient .name { font-weight: 600; }
+  .patient .meta { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .patient .msg { margin-top: 6px; color: var(--text); font-size: 12.5px; white-space: pre-line; }
+  .patient textarea { width: 100%; font-family: inherit; font-size: 12.5px; padding: 8px; border-radius: 6px; border: 1px solid var(--border); margin-top: 6px; min-height: 90px; background: var(--card); color: var(--text); }
+  .patient .msg-actions { margin-top: 6px; display: flex; gap: 6px; }
+  .patient.enviado { border-color: var(--success); background: var(--success-bg); }
+  .patient.erro { border-color: var(--error); background: var(--error-bg); }
+  .patient.aviso { border-color: var(--amber); background: rgba(229,162,74,0.12); }
+  .patient.deselecionado { opacity: 0.45; }
+  .status-tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 100px; margin-top: 6px; }
+  .status-tag.enviado { background: var(--success); color: white; }
+  .status-tag.erro { background: var(--error); color: white; }
+  .status-tag.aviso { background: var(--amber); color: white; }
+  .empty { color: var(--muted); font-size: 13px; padding: 12px 0; }
+  .count { font-size: 13px; color: var(--muted); }
+  .ultima-atualizacao { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .dia-orto { display: flex; align-items: center; gap: 8px; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 13px; cursor: pointer; }
+  .dia-orto:hover { border-color: var(--teal); }
+  .dia-orto input { accent-color: var(--teal); }
+  .dia-orto .dia-count { color: var(--muted); font-size: 12px; margin-left: auto; }
+
+  /* ===== Painel de Conversas - visual estilo WhatsApp (tema escuro fixo,
+     independente do toggle de tema do resto do painel, pra ficar parecido
+     com o app de verdade) ===== */
+  .wa-panel { display: flex; height: min(82vh, 900px); min-height: 560px; background: #0b141a; }
+
+  .wa-sidebar { width: 320px; flex-shrink: 0; background: #111b21; border-right: 1px solid #222d34; display: flex; flex-direction: column; }
+  .wa-resizer { width: 6px; flex-shrink: 0; cursor: col-resize; background: transparent; position: relative; }
+  .wa-resizer::after { content: ""; position: absolute; top: 0; bottom: 0; left: 2px; width: 2px; border-radius: 2px; background: transparent; transition: background 0.15s ease; }
+  .wa-resizer:hover::after, .wa-resizer.arrastando::after { background: var(--teal); }
+  .wa-search-row { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid #222d34; background: #111b21; }
+  .wa-select-toggle { background: none; border: none; color: #8696a0; font-size: 15px; cursor: pointer; padding: 4px 6px; flex-shrink: 0; border-radius: 6px; opacity: 0.75; }
+  .wa-select-toggle:hover { opacity: 1; background: rgba(255,255,255,0.06); }
+  .wa-select-toggle.ativo { opacity: 1; background: rgba(224,106,82,0.18); color: #e06a52; }
+  .wa-selection-bar { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid #222d34; background: #111b21; font-size: 12.5px; }
+  .wa-selection-all { display: flex; align-items: center; gap: 6px; color: #c5cdd1; cursor: pointer; user-select: none; flex-shrink: 0; }
+  .wa-selection-all input { accent-color: #00a884; }
+  .wa-selection-bar #btn-excluir-selecionadas { margin-left: auto; }
+  .wa-selection-bar #btn-excluir-selecionadas:disabled { opacity: 0.4; cursor: not-allowed; }
+  .wa-item-checkbox { flex-shrink: 0; align-self: center; width: 17px; height: 17px; accent-color: #e06a52; cursor: pointer; }
+  .wa-search-icon { font-size: 13px; color: #8696a0; flex-shrink: 0; }
+  .wa-search-row input { flex: 1; background: #202c33; border: none; border-radius: 8px; padding: 7px 10px; font-size: 13.5px; color: #e9edef; font-family: inherit; }
+  .wa-search-row input::placeholder { color: #8696a0; }
+  .wa-sidebar-footer { padding: 10px 14px; border-top: 1px solid #222d34; display: flex; justify-content: center; }
+  .wa-sidebar-footer .btn-ghost { background: #2a3942; color: #e9edef; font-size: 11.5px; padding: 6px 14px; width: 100%; text-align: center; }
+  .wa-sidebar-footer .btn-ghost:hover { background: #334046; }
+  .wa-filter-row { display: flex; gap: 6px; padding: 10px 16px; border-bottom: 1px solid #222d34; }
+  .wa-filter-btn { background: none; border: 1px solid #2a3942; color: #8696a0; font-size: 12px; padding: 4px 12px; border-radius: 100px; cursor: pointer; }
+  .wa-filter-btn:hover { border-color: #3a4a52; }
+  .wa-filter-btn.active { background: #00a884; border-color: #00a884; color: #0b141a; font-weight: 600; }
+  .wa-list { flex: 1; overflow-y: auto; }
+  .wa-item { display: flex; align-items: center; gap: 12px; padding: 10px 16px; cursor: pointer; border-bottom: 1px solid #1a2329; }
+  .wa-item:hover { background: #182229; }
+  .wa-item.selecionada { background: #2a3942; }
+  .wa-item.alerta { border: 1px solid #e06a52; background: rgba(224,106,82,0.14); }
+  .wa-item.alerta:hover { background: rgba(224,106,82,0.22); }
+  .wa-item.alerta.selecionada { background: rgba(224,106,82,0.28); }
+  .wa-item.alerta-midia { border: 1px solid #e0a852; background: rgba(224,168,82,0.12); }
+  .wa-item.alerta-midia:hover { background: rgba(224,168,82,0.2); }
+  .wa-item.alerta-midia.selecionada { background: rgba(224,168,82,0.26); }
+  .wa-avatar-wrap { position: relative; flex-shrink: 0; }
+  .wa-avatar { width: 44px; height: 44px; border-radius: 50%; background: #334046; color: #c5cdd1; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 16px; flex-shrink: 0; text-transform: uppercase; }
+  .wa-item-body { flex: 1; min-width: 0; }
+  .wa-item-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .wa-item-name { color: #e9edef; font-size: 14.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
+  .wa-item-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; flex-shrink: 0; padding-top: 1px; }
+  .wa-item-time { color: #8696a0; font-size: 11.5px; flex-shrink: 0; }
+  .wa-item-time.nao-lida { color: #00a884; font-weight: 700; }
+  .wa-item-unread-badge {
+    background: #00a884; color: #0b141a; font-size: 11px; font-weight: 700;
+    min-width: 19px; height: 19px; padding: 0 5px; border-radius: 10px;
+    display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .wa-item-spam-emoji { flex-shrink: 0; font-size: 13px; }
+  .wa-item-preview { color: #8696a0; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; display: flex; align-items: center; gap: 6px; }
+  .wa-item-pausada-texto { color: #e0a852; font-size: 12px; font-weight: 400; flex-shrink: 0; }
+  .wa-item-alert-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; flex-shrink: 0; }
+  .wa-item-alert-dot.vermelho { background: #e06a52; }
+  .wa-item-alert-dot.laranja { background: #e0a852; }
+  .wa-item-unread-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: #00a884; flex-shrink: 0; }
+
+  /* Menu de contexto (clique direito num item da lista) */
+  .wa-context-menu {
+    position: fixed; z-index: 100; background: #233138; border: 1px solid #2a3942;
+    border-radius: 10px; padding: 6px; min-width: 160px; box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+    display: flex; flex-direction: column; gap: 2px;
+  }
+  .wa-context-menu-item {
+    background: none; border: none; text-align: left; padding: 9px 12px; border-radius: 6px;
+    color: #e9edef; font-size: 13.5px; font-family: inherit; cursor: pointer; display: flex; align-items: center; gap: 8px;
+  }
+  .wa-context-menu-item:hover { background: #182229; }
+  .wa-context-menu-item.perigo { color: #f77; }
+
+  .wa-chat { flex: 1; display: none; flex-direction: column; min-width: 0; }
+  .wa-chat-header { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: #202c33; border-bottom: 1px solid #222d34; }
+  .wa-back-btn { display: none; background: none; border: none; color: #e9edef; font-size: 20px; line-height: 1; cursor: pointer; padding: 6px; margin: -6px -2px -6px -6px; flex-shrink: 0; }
+  .wa-chat-header-info { flex: 1; min-width: 0; }
+  .wa-chat-name { color: #e9edef; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wa-chat-status { color: #8696a0; font-size: 12.5px; }
+  .wa-chat-header .btn-ghost { background: #2a3942; color: #e9edef; }
+  .wa-chat-header .btn-ghost:hover { background: #334046; }
+  .wa-messages { flex: 1; overflow-y: auto; padding: 16px 6%; display: flex; flex-direction: column; gap: 6px; background: #0b141a; background-image: radial-gradient(rgba(255,255,255,0.025) 1px, transparent 1px); background-size: 18px 18px; }
+  .wa-bubble { position: relative; max-width: 68%; padding: 6px 9px 8px; border-radius: 8px; font-size: 14px; line-height: 1.35; white-space: pre-line; }
+  .wa-bubble.in { align-self: flex-start; background: #202c33; color: #e9edef; border-top-left-radius: 0; }
+  .wa-bubble.out { align-self: flex-end; background: #005c4b; color: #e9edef; border-top-right-radius: 0; }
+  .wa-bubble .wa-meta { display: block; text-align: right; font-size: 10.5px; color: #8696a0; margin-top: 3px; }
+  .wa-bubble.out .wa-meta { color: #a8d5c7; }
+  .wa-bubble .wa-del {
+    position: absolute; top: -7px; right: -7px; width: 20px; height: 20px; border-radius: 50%;
+    background: #3a3a3d; color: #d7d7d9; border: 1px solid rgba(255,255,255,0.15);
+    font-size: 10px; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center;
+    opacity: 0.45; transition: opacity 0.12s ease, transform 0.12s ease; padding: 0;
+  }
+  .wa-bubble .wa-del:hover { opacity: 1; transform: scale(1.08); }
+  .wa-suggest-row { display: flex; align-items: center; gap: 10px; padding: 8px 16px; background: #111b21; }
+  .wa-suggest-row .meta { font-size: 12px; color: #8696a0; }
+  .wa-suggest-row .btn-ghost { background: #2a3942; color: #e9edef; }
+  .wa-suggest-row .btn-ghost:hover { background: #334046; }
+  .wa-input-row { display: flex; align-items: center; gap: 8px; padding: 10px 16px; background: #202c33; }
+  .wa-input-row textarea { flex: 1; font-family: inherit; font-size: 14px; padding: 9px 14px; border-radius: 20px; border: none; resize: none; min-height: 20px; max-height: 100px; background: #2a3942; color: #e9edef; }
+  .wa-input-row textarea::placeholder { color: #8696a0; }
+  .wa-send-btn { width: 38px; height: 38px; border-radius: 50%; border: none; background: #00a884; color: #0b141a; font-size: 15px; cursor: pointer; flex-shrink: 0; padding: 0; }
+  .wa-send-btn:hover { background: #06cf9c; }
+  .wa-chat-empty { flex: 1; display: flex; align-items: center; justify-content: center; background: #0b141a; color: #8696a0; font-size: 14px; }
+
+  /* Uma unica classe (aplicada em #wa-panel via JS quando uma conversa e
+     aberta/fechada, em abrirChat/voltarParaLista) controla a troca entre
+     chat-card e chat-empty em qualquer tamanho de tela - sem usar "style"
+     inline no JS, pra nao conflitar com a media query abaixo. */
+  #wa-panel.mostrando-chat .wa-chat { display: flex; }
+  #wa-panel.mostrando-chat .wa-chat-empty { display: none; }
+
+  /* ===== Celular e tablet (retrato): o chat vira "tela unica" como o
+     WhatsApp de verdade - mostra a lista OU a conversa aberta, nunca as
+     duas espremidas juntas. ===== */
+  @media (max-width: 900px) {
+    /* A barra de icones vira barra INFERIOR (igual o WhatsApp app de
+       verdade: Conversas/Ligacoes/Comunidades/Voce embaixo) - troca
+       column-reverse pra "main" ficar em cima e a barra embaixo, sem
+       precisar mexer na ordem do HTML. "main" passa a dividir o espaco de
+       verdade com a barra via flex (nunca mais altura fixa 100vh/dvh
+       ignorando o que a barra ocupa) - essa era a causa raiz da tela
+       "cortada" no celular: main forcava 100vh mesmo com outra coisa
+       (banner, e agora a barra) ocupando espaco embaixo/em cima, entao a
+       soma estourava o viewport de verdade.
+     */
+    .app-shell { flex-direction: column-reverse; }
+    main { height: auto; flex: 1; min-height: 0; padding-left: 12px; padding-right: 12px; }
+    .wa-icon-rail {
+      width: 100%; height: auto; flex-shrink: 0; flex-direction: row;
+      align-items: stretch; justify-content: space-around; gap: 0;
+      padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px));
+      border-top: 1px solid #2a3942;
+    }
+    .wa-icon-rail-btn { width: auto; height: auto; flex: 1; min-width: 0; flex-direction: column; padding: 4px 2px; }
+    .wa-icon-rail-icon { font-size: 23px; }
+    .wa-icon-rail-label { display: block; }
+    .wa-icon-rail-spacer { display: none; }
+    .wa-icon-rail-settings-wrap { flex: 1; min-width: 0; }
+    .wa-icon-rail-settings-wrap .wa-icon-rail-btn { width: 100%; }
+    .wa-icon-rail .settings-panel { top: auto; bottom: calc(100% + 8px); left: auto; right: 8px; }
+
+    /* Altura do painel: deixa o flex chain (main.chat-ativo ... .wa-panel,
+       la em cima) calcular sozinho o espaco disponivel de verdade, em vez
+       de um numero fixo tipo "100dvh - 160px" - esse tipo de numero magico
+       quebra toda vez que o "tanto de chrome" ao redor muda (como agora,
+       que a barra de icones passou a ocupar espaco de verdade embaixo). */
+    .wa-panel { flex-direction: column; border-radius: 0; overflow: hidden; }
+    .wa-sidebar { width: 100% !important; max-height: none; flex: 1; min-height: 0; }
+    .wa-resizer { display: none; }
+    .wa-chat-empty { display: none; }
+    #wa-panel.mostrando-chat .wa-sidebar { display: none; }
+    #wa-panel.mostrando-chat .wa-chat { flex: 1; min-height: 0; }
+    .wa-back-btn { display: inline-flex; align-items: center; justify-content: center; }
+    /* alvos de toque maiores */
+    .wa-item { padding: 12px 16px; }
+    .wa-filter-btn { padding: 7px 14px; }
+    .wa-bubble { max-width: 88%; }
+    .wa-messages { padding: 14px 4%; }
+    .wa-chat-header { padding: 8px 12px; }
+    .wa-input-row textarea { font-size: 16px; } /* evita zoom automatico do iOS ao focar */
+    /* o card do chat "sangra" ate a borda da tela, cancelando o padding
+       lateral do main (que sobrou 12px de cada lado logo acima) */
+    .wa-panel-wrap { width: 100vw; margin-left: calc(50% - 50vw); border-radius: 0; border-left: 0; border-right: 0; }
+  }
+
+  .custo-label { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
+  .custo-valor { font-family: 'Fraunces', serif; font-size: 20px; font-weight: 600; color: var(--teal-dark); }
+  .custo-sub { display: block; font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+  .token-badge { display: inline-flex; align-items: center; gap: 3px; background: rgba(255,255,255,0.22); border-radius: 100px; padding: 2px 9px; font-size: 12px; font-weight: 700; margin-left: 8px; vertical-align: middle; }
+  .token-badge.insuficiente { background: var(--error); }
+  .quota-header { display: flex; align-items: center; gap: 8px; background: var(--card); border: 1px solid var(--border); border-radius: 100px; padding: 8px 16px; margin: 16px 0 20px; width: fit-content; font-size: 13.5px; color: var(--text); }
+
+  .banner-desconectado { background: var(--error); color: white; font-weight: 600; padding: 12px 20px; text-align: center; font-size: 14px; position: sticky; top: 0; z-index: 100; }
+  .progresso-envio { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px 18px; margin: 16px 0 20px; }
+  .progresso-envio-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; font-size: 14px; }
+  .progresso-envio-acoes { display: flex; gap: 6px; }
+  .progresso-envio-lista { display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow-y: auto; }
+  .progresso-item { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 8px; background: var(--ghost-bg); font-size: 13px; }
+  .progresso-item .nome { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+  .progresso-item .estado { flex-shrink: 0; font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 5px; }
+  .progresso-item.enviando .estado { color: var(--teal-dark); font-weight: 600; }
+  .progresso-item.enviado .estado { color: var(--success); }
+  .progresso-item.erro .estado { color: var(--error); }
+  .progresso-item.excluido .estado { color: var(--muted); }
+  .progresso-spinner { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--teal); border-top-color: transparent; animation: girar 0.7s linear infinite; }
+  @keyframes girar { to { transform: rotate(360deg); } }
+  .quota-header-icon { font-size: 15px; }
+  .quota-header-valor { font-weight: 700; color: var(--teal-dark); }
+  .quota-header-label { color: var(--muted); }
+  .quota-header-timer { color: var(--muted); padding-left: 10px; border-left: 1px solid var(--border); white-space: nowrap; }
+</style>
+</head>
+<body>
+
+<div class="app-shell">
+  <nav class="wa-icon-rail" id="wa-icon-rail">
+    <button class="wa-icon-rail-btn page-toggle-btn active" data-page="chat" type="button" title="Chat">
+      <span class="wa-icon-rail-icon">💬</span><span class="wa-icon-rail-label">Chat</span>
+    </button>
+    <button class="wa-icon-rail-btn page-toggle-btn" data-page="chamadas" type="button" title="Chamadas Automáticas">
+      <span class="wa-icon-rail-icon">📞</span><span class="wa-icon-rail-label">Chamadas</span>
+    </button>
+    <button class="wa-icon-rail-btn page-toggle-btn" data-page="valores" type="button" title="Valores">
+      <span class="wa-icon-rail-icon">💲</span><span class="wa-icon-rail-label">Valores</span>
+    </button>
+    <div class="wa-icon-rail-spacer"></div>
+    <button class="wa-icon-rail-btn global-pause-btn" id="btn-pausa-global" type="button" aria-label="Pausar bot globalmente" title="Pausar bot globalmente">
+      <span class="wa-icon-rail-icon">⏸️</span><span class="wa-icon-rail-label">Pausa</span>
+    </button>
+    <div class="wa-icon-rail-settings-wrap settings-wrap">
+      <button class="wa-icon-rail-btn settings-btn" id="btn-settings" type="button" aria-label="Configurações" title="Configurações">
+        <span class="wa-icon-rail-icon">⚙️</span><span class="wa-icon-rail-label">Ajustes</span>
+      </button>
+      <div class="settings-panel" id="settings-panel" style="display:none">
+        <button class="toggle-btn" id="btn-toggle-tema" type="button">
+          <span class="switch"></span>
+          <span id="label-toggle-tema">🌙 Tema escuro</span>
+        </button>
+        <button class="toggle-btn" id="btn-toggle-som" type="button">
+          <span class="switch"></span>
+          <span id="label-toggle-som">🔊 Som</span>
+        </button>
+        <button class="settings-action-btn" id="btn-importar-historico" type="button">
+          📥 Importar do WhatsApp
+        </button>
+
+        <div class="settings-divider"></div>
+
+        <div class="settings-custos" id="custo-widget">
+          <div class="settings-custo-row">
+            <span class="custo-label">Gasto estimado hoje</span>
+            <span class="custo-valor" id="custo-hoje">-</span>
+          </div>
+          <div class="settings-custo-row">
+            <span class="custo-label">Neste mês</span>
+            <span class="custo-valor" id="custo-mes">-</span>
+          </div>
+          <div class="settings-custo-row">
+            <span class="custo-label">Cota Clinicorp (1h)</span>
+            <span class="custo-valor" id="quota-clinicorp">-/25</span>
+          </div>
+          <div class="custo-sub" id="quota-reset"></div>
+        </div>
+
+        <div class="settings-divider"></div>
+
+        <form method="POST" action="/logout">
+          <button class="settings-action-btn" type="submit" style="color: var(--error); border-color: var(--error);">
+            🚪 Sair
+          </button>
+        </form>
+      </div>
+    </div>
+  </nav>
+
+<main class="chat-ativo">
+
+  <div class="banner-desconectado" id="banner-whatsapp-desconectado" style="display:none">
+    ⚠️ O WhatsApp do consultório parece estar <strong>desconectado</strong> da Z-API - as mensagens não estão sendo entregues de verdade agora. Abra o painel da Z-API e escaneie o QR Code novamente.
+  </div>
+
+  <div class="global-pause-banner" id="global-pause-banner">
+    🔴 Bot pausado globalmente - nenhuma conversa está sendo respondida automaticamente.
+    <button class="btn-primary btn-small" id="btn-retomar-global" type="button">Reativar bot</button>
+  </div>
+
+  <div id="notificacoes-container" style="margin-bottom: 20px;"></div>
+
+  <div class="view" id="view-chat">
+    <section class="card wa-panel-wrap" style="margin-bottom: 24px; padding:0; overflow:hidden;">
+      <div class="wa-panel" id="wa-panel">
+        <div class="wa-sidebar">
+          <div class="wa-search-row">
+            <span class="wa-search-icon">🔍</span>
+            <input type="text" id="busca-conversas" placeholder="Pesquisar conversa ou mensagem" />
+            <button class="wa-select-toggle" id="btn-modo-selecao" type="button" title="Menu de opções (selecionar conversas)">⋮</button>
+          </div>
+          <div class="wa-filter-row" id="wa-filter-row">
+            <button class="wa-filter-btn active" data-filtro="todas">Todas</button>
+            <button class="wa-filter-btn" data-filtro="nao-lidas">Não lidas</button>
+            <button class="wa-filter-btn" data-filtro="pausadas">Pausadas</button>
+            <button class="wa-filter-btn" data-filtro="spam">Spam</button>
+          </div>
+          <div class="wa-selection-bar" id="wa-selection-bar" style="display:none">
+            <label class="wa-selection-all">
+              <input type="checkbox" id="chk-selecionar-todas" />
+              Selecionar todas
+            </label>
+            <button class="btn-ghost btn-small" id="btn-marcar-lida-selecionadas" disabled>
+              Marcar como lida (<span id="contagem-selecionadas-lida">0</span>)
+            </button>
+            <button class="btn-primary btn-small" id="btn-excluir-selecionadas" disabled style="background:var(--error); border-color:var(--error);">
+              Excluir (<span id="contagem-selecionadas">0</span>)
+            </button>
+            <button class="btn-ghost btn-small" id="btn-cancelar-selecao">Cancelar</button>
+          </div>
+          <div class="wa-list" id="lista-conversas"></div>
+        </div>
+        <div class="wa-resizer" id="wa-resizer" title="Arraste para redimensionar"></div>
+        <div class="wa-chat" id="chat-card">
+          <div class="wa-chat-header">
+            <button class="wa-back-btn" id="btn-voltar-lista" type="button" aria-label="Voltar">←</button>
+            <div class="wa-avatar" id="chat-avatar"></div>
+            <div class="wa-chat-header-info">
+              <div class="wa-chat-name" id="chat-phone"></div>
+              <div class="wa-chat-status" id="chat-status"></div>
+            </div>
+            <button class="btn-ghost btn-small" id="btn-resolver-alerta" style="display:none">✓ Resolvido</button>
+            <button class="btn-ghost btn-small" id="btn-retomar-bot" style="display:none">Retomar bot</button>
+          </div>
+          <div class="wa-messages" id="chat-messages"></div>
+          <div class="wa-suggest-row">
+            <button class="btn-ghost btn-small" id="btn-sugerir-resposta">💡 Sugerir resposta</button>
+            <span class="meta" id="sugestao-status"></span>
+          </div>
+          <div class="wa-input-row">
+            <textarea id="chat-input" placeholder="Digite uma mensagem" rows="1"></textarea>
+            <button class="wa-send-btn" id="btn-enviar-chat" title="Enviar">➤</button>
+          </div>
+        </div>
+        <div class="wa-chat-empty" id="chat-empty">Selecione uma conversa pra começar</div>
+      </div>
+    </section>
+  </div>
+
+  <div class="view" id="view-chamadas" style="display:none">
+    <div class="progresso-envio" id="progresso-envio" style="display:none">
+      <div class="progresso-envio-header">
+        <strong>Enviando mensagens...</strong>
+        <div class="progresso-envio-acoes">
+          <button class="btn-ghost btn-small" id="btn-pausar-progresso" style="display:none">⏸ Pausar</button>
+          <button class="btn-ghost btn-small" id="btn-retomar-progresso" style="display:none">▶ Retomar</button>
+          <button class="btn-ghost btn-small" id="btn-excluir-tudo-progresso" style="display:none">🗑 Excluir tudo</button>
+        </div>
+      </div>
+      <p class="desc" id="progresso-dica-excluir" style="margin:0 0 8px;">Clique numa mensagem ainda aguardando pra excluí-la individualmente.</p>
+      <div class="progresso-envio-lista" id="progresso-envio-lista"></div>
+    </div>
+
+    <div class="quota-header" id="quota-header-chamadas" style="display:none">
+      <span class="quota-header-icon">🪙</span>
+      <span class="quota-header-valor" id="quota-header-valor">-/25</span>
+      <span class="quota-header-label">usadas nesta hora</span>
+      <span class="quota-header-timer" id="quota-header-timer"></span>
+    </div>
+
+    <div class="reorder-list" id="lista-cards-chamadas">
+      <div class="reorder-card" id="card-datas-especialista" data-card-key="datas-especialista" draggable="true">
+        <div class="reorder-card-header">
+          <span class="drag-handle" title="Arraste para reordenar">⠿⠿</span>
+          <h2>📅 Próximas datas de Orto</h2>
+          <button class="reorder-toggle-btn" type="button" aria-label="Expandir ou recolher">▸</button>
+        </div>
+        <div class="reorder-card-body">
+          <p class="desc">Diga aqui quando a Dra. Patricia vai atender. O bot só vai oferecer essas datas para agendamentos de ortodontia.</p>
+          <div class="ultima-atualizacao" id="ultima-atualizacao-especialista" style="display:none">
+            <span></span>
+            <button class="btn-ghost btn-small" id="btn-atualizar-especialista">🔄 Atualizar datas automáticas</button>
+          </div>
+          <div id="lista-especialistas"></div>
+        </div>
+      </div>
+
+      <div class="reorder-card" id="card-confirmar" data-card-key="confirmar" draggable="true">
+        <div class="reorder-card-header">
+          <span class="drag-handle" title="Arraste para reordenar">⠿⠿</span>
+          <h2>✓ Confirmar dia de Orto</h2>
+          <button class="reorder-toggle-btn" type="button" aria-label="Expandir ou recolher">▸</button>
+        </div>
+        <div class="reorder-card-body">
+          <p class="desc">Lembra os pacientes já agendados com a Dra. Patricia num dia específico.</p>
+          <div class="field">
+            <label for="data-confirmar">Data do atendimento</label>
+            <select id="data-confirmar">
+              <option value="">Selecione uma data...</option>
+            </select>
+          </div>
+          <button class="btn-primary" id="btn-ver-confirmar" title="Só consulta a Clinicorp (gastando cota) na primeira vez pra essa data - depois disso fica salvo e é de graça">Ver lista <span class="token-badge" id="token-badge-confirmar">🪙 1</span></button>
+          <div class="ultima-atualizacao" id="ultima-atualizacao-confirmar" style="display:none">
+            <span></span>
+            <button class="btn-ghost btn-small" id="btn-atualizar-confirmar">🔄 Atualizar</button>
+          </div>
+          <div class="count" id="count-confirmar"></div>
+          <div class="select-all-row" id="selectall-confirmar" style="display:none">
+            <input type="checkbox" id="checkall-confirmar" checked />
+            <label for="checkall-confirmar">Selecionar/desmarcar todos</label>
+          </div>
+          <div class="list" id="list-confirmar"></div>
+          <button class="btn-confirm" id="btn-enviar-confirmar" style="display:none">Confirmar e enviar selecionados</button>
+        </div>
+      </div>
+
+      <div class="reorder-card" id="card-convite" data-card-key="convite" draggable="true">
+        <div class="reorder-card-header">
+          <span class="drag-handle" title="Arraste para reordenar">⠿⠿</span>
+          <h2>↻ Convidar para manutenção</h2>
+          <button class="reorder-toggle-btn" type="button" aria-label="Expandir ou recolher">▸</button>
+        </div>
+        <div class="reorder-card-body">
+          <p class="desc">Busca pacientes atendidos pela Dra. Patricia nos últimos 3 meses e chama quem já completou (ou está perto de completar) 1 mês desde a última visita, e ainda não tem novo agendamento.</p>
+          <button class="btn-primary" id="btn-ver-convite">Ver pacientes para convidar <span class="token-badge" id="token-badge-convite">🪙 4</span></button>
+          <div class="ultima-atualizacao" id="ultima-atualizacao-convite" style="display:none">
+            <span></span>
+            <button class="btn-ghost btn-small" id="btn-atualizar-convite">🔄 Atualizar</button>
+          </div>
+          <div class="count" id="count-convite"></div>
+          <div class="select-all-row" id="selectall-convite" style="display:none">
+            <input type="checkbox" id="checkall-convite" checked />
+            <label for="checkall-convite">Selecionar/desmarcar todos</label>
+          </div>
+          <div class="list" id="list-convite"></div>
+          <button class="btn-confirm" id="btn-enviar-convite" style="display:none">Confirmar e enviar selecionados</button>
+        </div>
+      </div>
+
+      <div class="reorder-card" id="card-orcamentos" data-card-key="orcamentos" draggable="true">
+        <div class="reorder-card-header">
+          <span class="drag-handle" title="Arraste para reordenar">⠿⠿</span>
+          <h2>💬 Orçamentos em aberto</h2>
+          <button class="reorder-toggle-btn" type="button" aria-label="Expandir ou recolher">▸</button>
+        </div>
+        <div class="reorder-card-body">
+          <p class="desc">Pacientes com orçamento aprovado pelo dentista mas ainda não agendado (últimos 3 meses).</p>
+          <button class="btn-primary" id="btn-ver-orcamentos">Ver orçamentos abertos <span class="token-badge" id="token-badge-orcamentos">🪙 3</span></button>
+          <div class="ultima-atualizacao" id="ultima-atualizacao-orcamentos" style="display:none">
+            <span></span>
+            <button class="btn-ghost btn-small" id="btn-atualizar-orcamentos">🔄 Atualizar</button>
+          </div>
+          <div class="count" id="count-orcamentos"></div>
+          <div class="select-all-row" id="selectall-orcamentos" style="display:none">
+            <input type="checkbox" id="checkall-orcamentos" checked />
+            <label for="checkall-orcamentos">Selecionar/desmarcar todos</label>
+          </div>
+          <div class="list" id="list-orcamentos"></div>
+          <button class="btn-confirm" id="btn-enviar-orcamentos" style="display:none">Confirmar e enviar selecionados</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="view" id="view-valores" style="display:none">
+    <p class="desc" style="margin-bottom:20px;">
+      Esses valores são o que o agente usa pra responder sobre preços - qualquer mudança aqui já
+      vale pra próxima mensagem do bot. Procedimentos que não estiverem em nenhuma lista, o bot
+      informa que só sai o valor numa avaliação presencial.
+    </p>
+
+    <section class="card" style="margin-bottom: 24px;">
+      <h2>🦷 Facetas / lentes (preço por dente)</h2>
+      <p class="desc">O bot pergunta quantos dentes o paciente quer e multiplica pelo valor abaixo, sempre como estimativa ("a partir de").</p>
+      <div id="lista-precos-por-dente" style="margin-bottom:16px;"></div>
+      <div style="display:flex; gap:8px; align-items:flex-end; flex-wrap:wrap;">
+        <div class="field" style="flex:2; min-width:140px;">
+          <label for="novo-preco-nome-dente">Material</label>
+          <input type="text" id="novo-preco-nome-dente" placeholder="Ex: Resina, Porcelana, 3D Voxel Ceramic" />
+        </div>
+        <div class="field" style="flex:1; min-width:120px;">
+          <label for="novo-preco-valor-dente">Valor por dente (R$)</label>
+          <input type="text" id="novo-preco-valor-dente" placeholder="Ex: 350" />
+        </div>
+        <div class="field" style="flex:2; min-width:140px;">
+          <label for="novo-preco-notas-dente">Notas (opcional)</label>
+          <input type="text" id="novo-preco-notas-dente" placeholder="Ex: inclui manutenção anual" />
+        </div>
+        <button class="btn-primary" id="btn-add-preco-dente">+ Adicionar</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>💵 Procedimentos com valor fixo</h2>
+      <p class="desc">Valor fechado, sem depender de quantidade.</p>
+      <div id="lista-precos-fixo" style="margin-bottom:16px;"></div>
+      <div style="display:flex; gap:8px; align-items:flex-end; flex-wrap:wrap;">
+        <div class="field" style="flex:2; min-width:140px;">
+          <label for="novo-preco-nome-fixo">Procedimento</label>
+          <input type="text" id="novo-preco-nome-fixo" placeholder="Ex: Limpeza, Clareamento" />
+        </div>
+        <div class="field" style="flex:1; min-width:120px;">
+          <label for="novo-preco-valor-fixo">Valor (R$)</label>
+          <input type="text" id="novo-preco-valor-fixo" placeholder="Ex: 200" />
+        </div>
+        <div class="field" style="flex:2; min-width:140px;">
+          <label for="novo-preco-notas-fixo">Notas (opcional)</label>
+          <input type="text" id="novo-preco-notas-fixo" placeholder="Ex: por arcada" />
+        </div>
+        <button class="btn-primary" id="btn-add-preco-fixo">+ Adicionar</button>
+      </div>
+    </section>
+  </div>
+</main>
+</div>
+
+<script>
+
+// Se a sessao expirar/for revogada (ex: outro dispositivo deslogou, ou o
+// cookie venceu), qualquer chamada a API vai comecar a voltar 401 - manda
+// pro login automaticamente em vez de deixar a tela com erros silenciosos.
+const fetchOriginal = window.fetch;
+window.fetch = async (...args) => {
+  const res = await fetchOriginal(...args);
+  if (res.status === 401) {
+    window.location.href = "/login";
+  }
+  return res;
+};
+
+function mostrarView(nome) {
+  document.querySelectorAll(".view").forEach((v) => (v.style.display = "none"));
+  document.getElementById("view-" + nome).style.display = nome === "chat" ? "flex" : "block";
+  document.querySelectorAll(".page-toggle-btn").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.page === nome);
+  });
+  // Chat usa layout de tela cheia (estilo WhatsApp Web); as outras paginas
+  // continuam com o layout normal de cartoes/painel centralizado.
+  document.querySelector("main").classList.toggle("chat-ativo", nome === "chat");
+  window.scrollTo(0, 0);
+  if (nome === "chamadas") {
+    carregarEspecialistasDatas();
+    colapsarTodosCardsChamadas();
+  }
+  if (nome === "valores") carregarPrecos();
+}
+
+document.querySelectorAll(".page-toggle-btn").forEach((btn) => {
+  btn.addEventListener("click", () => mostrarView(btn.dataset.page));
+});
+
+const estados = {};
+
+function renderEditableList(chave, containerId, selectAllId, checkAllId, sendBtnId, emptyMsg) {
+  const container = document.getElementById(containerId);
+  const items = estados[chave] || [];
+  container.innerHTML = "";
+
+  if (items.length === 0) {
+    container.innerHTML = `<div class="empty">${emptyMsg}</div>`;
+    document.getElementById(selectAllId).style.display = "none";
+    document.getElementById(sendBtnId).style.display = "none";
+    return;
+  }
+
+  document.getElementById(selectAllId).style.display = "flex";
+  document.getElementById(sendBtnId).style.display = "block";
+
+  items.forEach((item, idx) => {
+    const div = document.createElement("div");
+    div.className = "patient" + (item.status ? " " + item.status : "") + (!item.selected && !item.status ? " deselecionado" : "");
+
+    const metaBits = [item.phone];
+    if (item.time) metaBits.push(item.time);
+    if (item.lastSeen) metaBits.push(`Último: ${formatarDataBr(item.lastSeen)} (${descricaoRelativa(item.lastSeen)})`);
+    if (item.data) metaBits.push(`Orçamento de ${formatarDataBr(item.data)} (${descricaoRelativa(item.data)})`);
+    if (item.valor != null) metaBits.push("R$ " + Number(item.valor).toLocaleString("pt-BR", { minimumFractionDigits: 2 }));
+
+    const procedimentosHtml = (item.procedimentos && item.procedimentos.length > 0)
+      ? `<div class="meta" style="opacity:0.85;">${escapeHtml(item.procedimentos.join(", "))}</div>`
+      : "";
+
+    div.innerHTML = `
+      <div class="checkbox-col">
+        <input type="checkbox" ${item.selected ? "checked" : ""} ${item.status ? "disabled" : ""} data-idx="${idx}" class="item-check" />
+      </div>
+      <div class="content-col">
+        <div class="name">${item.name}</div>
+        <div class="meta">${metaBits.join(" · ")}</div>
+        ${procedimentosHtml}
+        <div class="msg" data-idx="${idx}">${item.message}</div>
+        ${!item.status ? `<div class="msg-actions"><button class="btn-ghost btn-small editar-btn" data-idx="${idx}">Editar mensagem</button></div>` : ""}
+        ${item.status ? `<span class="status-tag ${item.status}">${item.status === "enviado" ? "Enviado" : "Erro: " + (item.erro || "")}</span>` : ""}
+      </div>
+    `;
+    container.appendChild(div);
+  });
+
+  container.querySelectorAll(".item-check").forEach((cb) => {
+    cb.addEventListener("change", (e) => {
+      const idx = e.target.dataset.idx;
+      items[idx].selected = e.target.checked;
+      renderEditableList(chave, containerId, selectAllId, checkAllId, sendBtnId, emptyMsg);
+    });
+  });
+
+  container.querySelectorAll(".editar-btn").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      const idx = e.target.dataset.idx;
+      const msgDiv = container.querySelector(`.msg[data-idx="${idx}"]`);
+      const textarea = document.createElement("textarea");
+      textarea.value = items[idx].message;
+      const salvarBtn = document.createElement("button");
+      salvarBtn.className = "btn-primary btn-small";
+      salvarBtn.textContent = "Salvar";
+      salvarBtn.style.marginTop = "6px";
+      salvarBtn.addEventListener("click", () => {
+        items[idx].message = textarea.value;
+        renderEditableList(chave, containerId, selectAllId, checkAllId, sendBtnId, emptyMsg);
+      });
+      const cancelarBtn = document.createElement("button");
+      cancelarBtn.className = "btn-ghost btn-small";
+      cancelarBtn.textContent = "Cancelar";
+      cancelarBtn.style.marginTop = "6px";
+      cancelarBtn.style.marginLeft = "6px";
+      cancelarBtn.addEventListener("click", () => {
+        renderEditableList(chave, containerId, selectAllId, checkAllId, sendBtnId, emptyMsg);
+      });
+      msgDiv.replaceWith(textarea);
+      textarea.after(salvarBtn, cancelarBtn);
+      textarea.focus();
+    });
+  });
+
+  const checkAll = document.getElementById(checkAllId);
+  checkAll.checked = items.every((i) => i.selected || i.status);
+  checkAll.onchange = () => {
+    items.forEach((i) => { if (!i.status) i.selected = checkAll.checked; });
+    renderEditableList(chave, containerId, selectAllId, checkAllId, sendBtnId, emptyMsg);
+  };
+}
+
+async function enviarSelecionados(chave, sendBtnId, containerId, selectAllId, checkAllId, emptyMsg) {
+  const items = estados[chave] || [];
+  const selecionados = items.filter((i) => i.selected && !i.status);
+  if (selecionados.length === 0) { alert("Nenhum item selecionado."); return; }
+  if (!confirm(`Isso vai enviar ${selecionados.length} mensagem(ns) real(is) pelo WhatsApp, com pausas entre cada uma para evitar bloqueio (pode levar vários minutos). Continuar?`)) return;
+
+  const btn = document.getElementById(sendBtnId);
+  btn.disabled = true; btn.textContent = "Enviando...";
+  try {
+    const res = await fetch("/api/enviar", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ items: selecionados.map((i) => ({ phone: i.phone, message: i.message, name: i.name, patientPersonId: i.patientPersonId, ortoDate: i.ortoDate })) }),
+    });
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+
+    // O servidor ja respondeu na hora e o envio continua rodando em
+    // segundo plano (pode levar varios minutos, com as pausas anti-
+    // bloqueio) - acompanha pelo mesmo progresso usado no painel "Enviando
+    // mensagens..." em vez de esperar uma resposta longa desse POST (que
+    // no Railway acabava estourando o tempo limite do proxy).
+    await esperarConclusaoEAtualizarLista(selecionados, chave, containerId, selectAllId, checkAllId, sendBtnId, emptyMsg);
+  } catch (err) {
+    alert("Erro: " + err.message);
+  } finally {
+    btn.disabled = false; btn.textContent = "Confirmar e enviar selecionados";
+  }
+}
+
+// Fica consultando /api/enviar/progresso ate o disparo atual terminar, e
+// vai aplicando o status final (enviado/erro) de cada item na lista do
+// card correspondente - casando por INDICE (a mesma ordem em que os itens
+// foram mandados pro servidor), que e mais confiavel do que casar por
+// telefone+mensagem quando ha itens repetidos.
+async function esperarConclusaoEAtualizarLista(selecionados, chave, containerId, selectAllId, checkAllId, sendBtnId, emptyMsg) {
+  const items = estados[chave] || [];
+  while (true) {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    let progresso;
+    try {
+      const res = await fetch("/api/enviar/progresso");
+      const data = await res.json();
+      progresso = data.progresso;
+    } catch {
+      continue; // rede falhou nesse ciclo - tenta de novo no proximo
+    }
+    if (!progresso) continue;
+
+    progresso.itens.forEach((resultado, idx) => {
+      const selecionado = selecionados[idx];
+      if (!selecionado) return;
+      if (resultado.status !== "enviado" && resultado.status !== "erro" && resultado.status !== "excluido") return;
+      const original = items.find((i) => i.phone === selecionado.phone && i.message === selecionado.message);
+      if (original) { original.status = resultado.status; original.erro = resultado.erro; }
+    });
+    renderEditableList(chave, containerId, selectAllId, checkAllId, sendBtnId, emptyMsg);
+
+    if (progresso.finalizadoEm) break;
+  }
+}
+
+async function carregarConfirmar(forcar) {
+  const date = document.getElementById("data-confirmar").value;
+  if (!date) { alert("Escolha uma data primeiro."); return; }
+  const btn = document.getElementById(forcar ? "btn-atualizar-confirmar" : "btn-ver-confirmar");
+  const textoOriginal = btn.textContent;
+  btn.disabled = true; btn.textContent = "Carregando...";
+  try {
+    const res = await fetch(`/api/confirmar?date=${date}${forcar ? "&forcar=1" : ""}`);
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    estados.confirmar = data.list.map((i) => ({ ...i, selected: true }));
+    document.getElementById("count-confirmar").textContent = `${data.list.length} paciente(s) encontrado(s)`;
+    renderEditableList("confirmar", "list-confirmar", "selectall-confirmar", "checkall-confirmar", "btn-enviar-confirmar", "Nenhum paciente agendado nesse dia.");
+    exibirUltimaAtualizacao("confirmar", data.atualizadoEm);
+  } catch (err) {
+    alert("Erro: " + err.message);
+  } finally {
+    btn.disabled = false; btn.textContent = textoOriginal;
+  }
+}
+
+async function carregarConvite(forcar) {
+  const btn = document.getElementById(forcar ? "btn-atualizar-convite" : "btn-ver-convite");
+  const textoOriginal = btn.textContent;
+  btn.disabled = true; btn.textContent = "Carregando...";
+  try {
+    const res = await fetch(`/api/convite${forcar ? "?forcar=1" : ""}`);
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    estados.convite = data.list.map((i) => ({ ...i, selected: true }));
+    document.getElementById("count-convite").textContent = `${data.list.length} paciente(s) sem novo agendamento`;
+    renderEditableList("convite", "list-convite", "selectall-convite", "checkall-convite", "btn-enviar-convite", "Ninguém precisa de convite no momento.");
+    exibirUltimaAtualizacao("convite", data.atualizadoEm);
+  } catch (err) {
+    alert("Erro: " + err.message);
+  } finally {
+    btn.disabled = false; btn.textContent = textoOriginal;
+  }
+}
+
+async function carregarOrcamentos(forcar) {
+  const btn = document.getElementById(forcar ? "btn-atualizar-orcamentos" : "btn-ver-orcamentos");
+  const textoOriginal = btn.textContent;
+  btn.disabled = true; btn.textContent = "Carregando...";
+  try {
+    const res = await fetch(`/api/orcamentos${forcar ? "?forcar=1" : ""}`);
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    estados.orcamentos = data.list.map((i) => ({ ...i, selected: true }));
+    document.getElementById("count-orcamentos").textContent = `${data.list.length} orçamento(s) em aberto`;
+    renderEditableList("orcamentos", "list-orcamentos", "selectall-orcamentos", "checkall-orcamentos", "btn-enviar-orcamentos", "Nenhum orçamento em aberto no momento.");
+    exibirUltimaAtualizacao("orcamentos", data.atualizadoEm);
+  } catch (err) {
+    alert("Erro: " + err.message);
+  } finally {
+    btn.disabled = false; btn.textContent = textoOriginal;
+  }
+}
+
+// Renderiza as notificacoes (conversas que precisam de atencao humana)
+// direto na tela principal, uma embaixo da outra, como uma lista de
+// notificacoes de verdade.
+function renderNotificacoes(pausados) {
+  const container = document.getElementById("notificacoes-container");
+  // So mostra aqui os NAO vistos - depois de aberto, a conversa ja fica so
+  // com a bolinha vermelha na lista (nao precisa mais aparecer nesse
+  // banner de topo, que e pra chamar atencao pro que ainda ninguem viu).
+  const alertas = (pausados || []).filter((p) => p.precisaAtencao && !p.visto);
+  container.innerHTML = "";
+
+  if (alertas.length === 0) {
+    return;
+  }
+
+  for (const p of alertas) {
+    const div = document.createElement("div");
+    div.className = "patient erro";
+    div.style.marginBottom = "10px";
+    div.innerHTML = `
+      <div class="content-col">
+        <span class="status-tag erro" style="margin-bottom:6px; display:inline-block;">🔴 Precisa de atenção</span>
+        <div class="name">${p.phone}</div>
+        <div class="meta">${p.motivo} · ${p.minutosRestantes} min restantes</div>
+        <button class="btn-primary btn-small" style="margin-top:8px;" data-phone="${p.phone}">Retomar agora</button>
+      </div>
+    `;
+    div.querySelector("button").addEventListener("click", async () => {
+      await fetch("/api/retomar", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone: p.phone }),
+      });
+      atualizarBadgePausas();
+    });
+    container.appendChild(div);
+  }
+}
+
+// ===== Cards da tela de Chamadas Automáticas: sempre iniciam minimizados
+// (toda vez que a pessoa entra nessa tela) e são reordenáveis arrastando.
+// Só a ORDEM fica salva no localStorage - o colapso reseta a cada entrada
+// na tela. =====
+
+const CHAVE_ORDEM_CARDS = "ordem-cards-chamadas";
+
+function aplicarOrdemCardsSalva() {
+  const lista = document.getElementById("lista-cards-chamadas");
+  let ordemSalva;
+  try {
+    ordemSalva = JSON.parse(localStorage.getItem(CHAVE_ORDEM_CARDS) || "null");
+  } catch {
+    ordemSalva = null;
+  }
+  if (!Array.isArray(ordemSalva)) return;
+  for (const key of ordemSalva) {
+    const card = lista.querySelector(`.reorder-card[data-card-key="${key}"]`);
+    if (card) lista.appendChild(card);
+  }
+}
+
+function salvarOrdemCards() {
+  const lista = document.getElementById("lista-cards-chamadas");
+  const ordem = [...lista.querySelectorAll(".reorder-card")].map((c) => c.dataset.cardKey);
+  localStorage.setItem(CHAVE_ORDEM_CARDS, JSON.stringify(ordem));
+}
+
+// Colapsa todos os cards - chamado toda vez que a pessoa entra na tela de
+// Chamadas Automáticas, pra sempre comecar minimizado, mesmo que ela tenha
+// expandido algum antes de voltar ao menu.
+function colapsarTodosCardsChamadas() {
+  document.querySelectorAll("#lista-cards-chamadas .reorder-card").forEach((card) => {
+    card.classList.add("colapsado");
+  });
+}
+
+function elementoAposCursor(lista, y) {
+  const candidatos = [...lista.querySelectorAll(".reorder-card:not(.arrastando)")];
+  return candidatos.reduce(
+    (maisProximo, card) => {
+      const box = card.getBoundingClientRect();
+      const offset = y - box.top - box.height / 2;
+      if (offset < 0 && offset > maisProximo.offset) {
+        return { offset, element: card };
+      }
+      return maisProximo;
+    },
+    { offset: Number.NEGATIVE_INFINITY, element: null }
+  ).element;
+}
+
+function inicializarCardsChamadas() {
+  const lista = document.getElementById("lista-cards-chamadas");
+
+  aplicarOrdemCardsSalva();
+  colapsarTodosCardsChamadas();
+
+  lista.querySelectorAll(".reorder-card").forEach((card) => {
+    card.addEventListener("dragstart", () => {
+      setTimeout(() => card.classList.add("arrastando"), 0);
+    });
+    card.addEventListener("dragend", () => {
+      card.classList.remove("arrastando");
+      salvarOrdemCards();
+    });
+  });
+
+  lista.addEventListener("dragover", (e) => {
+    e.preventDefault();
+    const arrastando = lista.querySelector(".reorder-card.arrastando");
+    if (!arrastando) return;
+    const depois = elementoAposCursor(lista, e.clientY);
+    if (depois == null) {
+      lista.appendChild(arrastando);
+    } else {
+      lista.insertBefore(arrastando, depois);
+    }
+  });
+
+  lista.querySelectorAll(".reorder-card-header").forEach((header) => {
+    header.addEventListener("click", (e) => {
+      if (e.target.closest(".drag-handle")) return; // arrastar nao deve alternar o colapso
+      header.closest(".reorder-card").classList.toggle("colapsado");
+    });
+  });
+}
+
+inicializarCardsChamadas();
+
+document.getElementById("btn-atualizar-especialista").addEventListener("click", () => carregarEspecialistasDatas(true));
+
+document.getElementById("btn-ver-confirmar").addEventListener("click", () => carregarConfirmar(false));
+document.getElementById("btn-atualizar-confirmar").addEventListener("click", () => carregarConfirmar(true));
+document.getElementById("btn-enviar-confirmar").addEventListener("click", () =>
+  enviarSelecionados("confirmar", "btn-enviar-confirmar", "list-confirmar", "selectall-confirmar", "checkall-confirmar", "Nenhum paciente agendado nesse dia.")
+);
+document.getElementById("btn-ver-convite").addEventListener("click", () => carregarConvite(false));
+document.getElementById("btn-atualizar-convite").addEventListener("click", () => carregarConvite(true));
+document.getElementById("btn-enviar-convite").addEventListener("click", () =>
+  enviarSelecionados("convite", "btn-enviar-convite", "list-convite", "selectall-convite", "checkall-convite", "Todos já remarcaram.")
+);
+document.getElementById("btn-ver-orcamentos").addEventListener("click", () => carregarOrcamentos(false));
+document.getElementById("btn-atualizar-orcamentos").addEventListener("click", () => carregarOrcamentos(true));
+document.getElementById("btn-enviar-orcamentos").addEventListener("click", () =>
+  enviarSelecionados("orcamentos", "btn-enviar-orcamentos", "list-orcamentos", "selectall-orcamentos", "checkall-orcamentos", "Nenhum orçamento em aberto.")
+);
+
+// Mesma logica de "desabilita se a cota nao alcança" dos botoes fixos,
+// mas para o botao de contagem por data, cujo custo varia (depende de
+// quantas datas estao configuradas).
+function aplicarEstadoBotaoContagem(btn) {
+  const badge = btn.querySelector(".token-badge");
+  if (!badge || !ultimaCotaClinicorp) return;
+  const custo = JSON.parse(btn.dataset.dates).length;
+  const restantes = ultimaCotaClinicorp.restantes;
+  const suficiente = custo <= restantes;
+  badge.classList.toggle("insuficiente", !suficiente);
+  btn.disabled = !suficiente;
+  btn.title = suficiente ? "" : `Precisa de ${custo} requisições da cota da Clinicorp, só restam ${restantes} nesta hora.`;
+}
+
+function formatarDataBr(dataIso) {
+  const [ano, mes, dia] = (dataIso || "").split("-");
+  if (!ano || !mes || !dia) return dataIso || "";
+  return `${dia}/${mes}/${ano}`;
+}
+
+// Descreve a distancia entre uma data (ISO, ex: "2026-06-10") e hoje, em
+// palavras ("hoje", "ontem", "X dias atrás", "X meses atrás") - usado ao
+// lado da data do orçamento/última visita, pra dar noção de tempo sem
+// precisar fazer a conta de cabeça.
+function descricaoRelativa(dataIso) {
+  const [ano, mes, dia] = (dataIso || "").split("-").map(Number);
+  if (!ano || !mes || !dia) return "";
+  const data = new Date(ano, mes - 1, dia);
+  const hoje = new Date();
+  const hojeSoData = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
+  const diffDias = Math.round((hojeSoData - data) / (24 * 60 * 60 * 1000));
+  if (diffDias <= 0) return "hoje";
+  if (diffDias === 1) return "ontem";
+  if (diffDias < 30) return `${diffDias} dias atrás`;
+  const meses = Math.round(diffDias / 30);
+  if (meses <= 1) return "1 mês atrás";
+  return `${meses} meses atrás`;
+}
+
+// Mostra "Última atualização: DD/MM HH:MM" + o botao de atualizar, num dos
+// 4 lugares que puxam dado da Clinicorp (confirmar, convite, orcamentos,
+// especialista) - so aparece depois da primeira vez que carregou alguma
+// coisa (nao tem "ultima atualizacao" antes de nunca ter atualizado).
+function exibirUltimaAtualizacao(chave, atualizadoEm) {
+  const container = document.getElementById(`ultima-atualizacao-${chave}`);
+  if (!container || !atualizadoEm) return;
+  container.style.display = "flex";
+  const data = new Date(atualizadoEm);
+  const dataTexto = data.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+  const horaTexto = data.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  container.querySelector("span").textContent = `Última atualização: ${dataTexto} às ${horaTexto}`;
+}
+
+// Descreve quao proxima uma data futura esta ("hoje", "amanha", "em X
+// dias") - usado nas opcoes do menu suspenso de "Confirmar dia de Orto",
+// pra facilitar achar rapido o dia que ja vai enviar hoje/amanha.
+function descricaoFutura(dataIso) {
+  const [ano, mes, dia] = (dataIso || "").split("-").map(Number);
+  if (!ano || !mes || !dia) return "";
+  const data = new Date(ano, mes - 1, dia);
+  const hoje = new Date();
+  const hojeSoData = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
+  const diffDias = Math.round((data - hojeSoData) / (24 * 60 * 60 * 1000));
+  if (diffDias === 0) return "hoje";
+  if (diffDias === 1) return "amanhã";
+  if (diffDias > 1) return `em ${diffDias} dias`;
+  return "";
+}
+
+// Popula o menu suspenso de data do card "Confirmar dia de Orto" com as
+// mesmas datas que aparecem em "Próximas datas de Orto" (manuais +
+// descobertas automaticamente na Clinicorp) - assim nao precisa digitar
+// data nenhuma, so escolher entre os dias que a Dra. Patricia ja atende.
+function isoDeHoje() {
+  const d = new Date();
+  const ano = d.getFullYear();
+  const mes = String(d.getMonth() + 1).padStart(2, "0");
+  const dia = String(d.getDate()).padStart(2, "0");
+  return `${ano}-${mes}-${dia}`;
+}
+
+// So auto-seleciona/auto-carrega UMA vez por sessao (recarregar a pagina
+// zera isso de novo) - evita atropelar uma data que o usuario ja escolheu
+// manualmente toda vez que a aba "Chamadas Automaticas" e reaberta.
+let confirmarAutoCarregado = false;
+
+function popularDatasConfirmar(especialistas) {
+  const select = document.getElementById("data-confirmar");
+  const valorAtual = select.value;
+  const todasAsDatas = [...new Set((especialistas || []).flatMap((e) => e.dates || []))].sort();
+
+  select.innerHTML = `<option value="">Selecione uma data...</option>`;
+  for (const d of todasAsDatas) {
+    const opt = document.createElement("option");
+    opt.value = d;
+    const relativo = descricaoFutura(d);
+    opt.textContent = `${formatarDataBr(d)}${relativo ? " (" + relativo + ")" : ""}`;
+    select.appendChild(opt);
+  }
+
+  if (todasAsDatas.includes(valorAtual)) {
+    // Mantem a selecao anterior se a data ainda estiver na lista
+    select.value = valorAtual;
+  } else if (!confirmarAutoCarregado && todasAsDatas.length > 0) {
+    // Primeira vez nessa sessao que as datas chegaram - escolhe a mais
+    // proxima (hoje, se tiver, senao a primeira futura) e ja carrega a
+    // lista sozinho. So usa cota da Clinicorp se essa data nunca foi
+    // consultada antes - se ja tiver cache salvo, isso e de graca.
+    confirmarAutoCarregado = true;
+    select.value = todasAsDatas.includes(isoDeHoje()) ? isoDeHoje() : todasAsDatas[0];
+    carregarConfirmar(false);
+  }
+}
+
+async function carregarEspecialistasDatas(forcar) {
+  const btnAtualizar = document.getElementById("btn-atualizar-especialista");
+  if (forcar) { btnAtualizar.disabled = true; btnAtualizar.textContent = "Atualizando..."; }
+  const res = await fetch(`/api/especialista-datas${forcar ? "?forcar=1" : ""}`);
+  const data = await res.json();
+  if (forcar) { btnAtualizar.disabled = false; btnAtualizar.textContent = "🔄 Atualizar datas automáticas"; }
+  popularDatasConfirmar(data.especialistas);
+  const container = document.getElementById("lista-especialistas");
+  container.innerHTML = "";
+  if (!data.especialistas || data.especialistas.length === 0) {
+    container.innerHTML = `<div class="empty">Nenhum especialista configurado.</div>`;
+    return;
+  }
+  // Mostra a atualizacao mais recente entre os especialistas configurados
+  // (normalmente so tem um - a Dra. Patricia)
+  const maisRecente = Math.max(...data.especialistas.map((e) => e.atualizadoEm || 0));
+  exibirUltimaAtualizacao("especialista", maisRecente || null);
+  for (const esp of data.especialistas) {
+    const div = document.createElement("div");
+    div.style.marginBottom = "16px";
+    const datasAuto = new Set(esp.datesAuto || []);
+    const datasHtml = esp.dates.length > 0
+      ? esp.dates.map((d) => {
+          const ehAuto = datasAuto.has(d);
+          const botaoOuSelo = ehAuto
+            ? `<span title="Descoberta automaticamente na Clinicorp (ja tem agendamento nesse dia)" style="font-size:11px; opacity:0.7;">🔄</span>`
+            : `<button data-prof="${esp.professionalName}" data-date="${d}" class="remover-data" style="background:none; border:none; color:var(--error); cursor:pointer; font-size:14px; padding:0;">×</button>`;
+          return `
+          <span class="data-pill" data-date-pill="${d}" style="display:inline-flex; align-items:center; gap:6px; background:var(--ghost-bg); color:var(--text); border-radius:100px; padding:4px 10px; font-size:13px; margin:4px 6px 0 0;">
+            ${formatarDataBr(d)}
+            <span class="data-pill-contagem" data-date-contagem="${d}"></span>
+            ${botaoOuSelo}
+          </span>
+        `;
+        }).join("")
+      : `<span style="color:var(--muted); font-size:13px;">Nenhuma data ainda - nem manual, nem com agendamento na Clinicorp.</span>`;
+    div.innerHTML = `
+      <label style="font-weight:600; font-size:14px; color:var(--text);">${esp.professionalName} (${esp.specialty})</label>
+      <p class="desc" style="margin:4px 0 0;">🔄 = descoberta automaticamente (já tem agendamento na Clinicorp nesse dia). Sem o ícone = cadastrada manualmente aqui, pode remover.</p>
+      <div style="margin-top:6px;">${datasHtml}</div>
+      <div style="display:flex; gap:8px; margin-top:10px; align-items:flex-end;">
+        <div class="field" style="flex:1"><input type="date" class="nova-data-input" data-prof="${esp.professionalName}" /></div>
+        <button class="btn-primary btn-small adicionar-data-btn" data-prof="${esp.professionalName}">+ Adicionar data</button>
+      </div>
+      ${esp.dates.length > 0 ? `
+        <button class="btn-ghost btn-small ver-contagem-btn" data-prof="${esp.professionalName}" data-dates='${JSON.stringify(esp.dates)}' style="margin-top:10px;">
+          👥 Ver quantidade de pacientes por data
+          <span class="token-badge" id="token-badge-contagem-${esp.professionalName}">🪙 ${esp.dates.length}</span>
+        </button>
+      ` : ""}
+    `;
+    container.appendChild(div);
+  }
+
+  container.querySelectorAll(".remover-data").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      await fetch("/api/especialista-datas/remover", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ professionalName: btn.dataset.prof, date: btn.dataset.date }),
+      });
+      carregarEspecialistasDatas();
+    });
+  });
+
+  container.querySelectorAll(".adicionar-data-btn").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const input = container.querySelector(`.nova-data-input[data-prof="${btn.dataset.prof}"]`);
+      if (!input.value) { alert("Escolha uma data primeiro."); return; }
+      await fetch("/api/especialista-datas/adicionar", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ professionalName: btn.dataset.prof, date: input.value }),
+      });
+      carregarEspecialistasDatas();
+    });
+  });
+
+  container.querySelectorAll(".ver-contagem-btn").forEach((btn) => {
+    aplicarEstadoBotaoContagem(btn); // desabilita de cara se ja sabemos que a cota nao alcanca
+    btn.addEventListener("click", async () => {
+      const dates = JSON.parse(btn.dataset.dates);
+      btn.disabled = true;
+      const textoOriginal = btn.innerHTML;
+      btn.innerHTML = "Consultando...";
+      try {
+        const res = await fetch("/api/especialista-datas/contagem", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ dates }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Erro ao consultar");
+        for (const [date, count] of Object.entries(data.contagens)) {
+          const el = container.querySelector(`[data-date-contagem="${date}"]`);
+          if (el) el.textContent = `· ${count} paciente${count === 1 ? "" : "s"}`;
+        }
+        btn.remove(); // ja usado - some o botao, os numeros ficam nas etiquetas
+        carregarCotaClinicorp(); // atualiza o widget global, ja que gastou cota
+      } catch (err) {
+        alert("Erro: " + err.message);
+        btn.innerHTML = textoOriginal;
+        btn.disabled = false;
+      }
+    });
+  });
+}
+
+// ===== Conversas (ver historico e responder manualmente pelo WhatsApp) =====
+
+let conversaSelecionada = null;
+
+// Igual ao WhatsApp de verdade: hoje mostra hora, ontem mostra "ontem", de
+// 2 a 6 dias atras mostra o nome do dia da semana (calculado de verdade a
+// partir da data, nao fixo), e depois de 1 semana mostra a data completa
+// DD/MM/AAAA.
+function formatarTempoRelativo(ts) {
+  if (!ts) return "";
+  const agora = new Date();
+  const data = new Date(ts);
+
+  const diffMin = Math.round((Date.now() - ts) / 60000);
+  if (diffMin < 1) return "agora";
+  if (diffMin <= 5) return `${diffMin} min atrás`;
+
+  // Compara os dias em calendario (nao em multiplos de 24h corridas), pra
+  // "ontem" bater com o que a pessoa espera mesmo perto da meia-noite -
+  // sempre no fuso America/Sao_Paulo, igual o resto do painel.
+  const fusoOpts = { timeZone: "America/Sao_Paulo" };
+  const hojeStr = agora.toLocaleDateString("pt-BR", fusoOpts);
+  const dataStr = data.toLocaleDateString("pt-BR", fusoOpts);
+  if (hojeStr === dataStr) {
+    return data.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
+  }
+
+  const inicioHojeLocal = new Date(agora.toLocaleString("en-US", fusoOpts));
+  inicioHojeLocal.setHours(0, 0, 0, 0);
+  const inicioDataLocal = new Date(data.toLocaleString("en-US", fusoOpts));
+  inicioDataLocal.setHours(0, 0, 0, 0);
+  const diffDias = Math.round((inicioHojeLocal - inicioDataLocal) / 86400000);
+
+  if (diffDias === 1) return "ontem";
+  if (diffDias >= 2 && diffDias <= 6) {
+    // Nome do dia da semana de verdade (segunda-feira, terca-feira...),
+    // calculado a partir da data real - nao fixo.
+    return data.toLocaleDateString("pt-BR", { weekday: "long", timeZone: "America/Sao_Paulo" });
+  }
+  // 7+ dias atras: data completa
+  return data.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "America/Sao_Paulo" });
+}
+
+// Data e hora completas ("DD/MM/AAAA HH:MM") - usado como tooltip (title)
+// em cima do texto relativo da lista de conversas ("ontem", "segunda-feira"
+// etc), pra secretaria conseguir ver a data e hora exatas so passando o
+// mouse por cima, sem precisar abrir a conversa.
+function formatarDataHoraCompleta(ts) {
+  if (!ts) return "";
+  const data = new Date(ts);
+  const dataTexto = data.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "America/Sao_Paulo" });
+  const horaTexto = data.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
+  return `${dataTexto} ${horaTexto}`;
+}
+
+function escapeHtml(str) {
+  const div = document.createElement("div");
+  div.textContent = str ?? "";
+  return div.innerHTML;
+}
+
+// ===== Mensagens nao lidas =====
+// "Nao lida" = quantas mensagens do PACIENTE chegaram depois da ultima vez
+// que a secretaria abriu essa conversa - calculado no SERVIDOR agora (ver
+// marcarConversaVista/naoLidas em conversationStore.js), nao mais so no
+// navegador - assim a contagem e a mesma em qualquer dispositivo/sessao.
+
+let existemMensagensNaoLidas = false;
+let ultimasConversasCarregadas = [];
+let filtroConversas = "todas"; // "todas" | "pausadas"
+let termoBuscaConversas = "";
+let ultimaContagemNaoLidas = 0; // usado so pra saber se toca o som "suave" de novo
+
+// Predicados dos filtros - nomeados e reutilizados tanto pra filtrar a
+// lista quanto pra contar quantas batem (mostrado no texto dos botoes,
+// igual o WhatsApp de verdade faz com "Não lidas 107").
+function ehConversaNaoLida(c) {
+  return (c.naoLidas || 0) > 0 || !!c.naoLidaForcada;
+}
+function ehConversaPausada(c) {
+  return c.pausada && !c.spam;
+}
+function ehConversaSpam(c) {
+  return !!c.spam;
+}
+
+function aplicarFiltroConversas(lista) {
+  if (filtroConversas === "nao-lidas") return lista.filter(ehConversaNaoLida);
+  if (filtroConversas === "pausadas") return lista.filter(ehConversaPausada);
+  if (filtroConversas === "spam") return lista.filter(ehConversaSpam); // spam sempre mostra tudo, mesmo "excluida" de Todas
+  // "todas" mostra tudo, inclusive spam (com o icone aceso) - EXCETO spam
+  // que foi "excluida" e ainda nao recebeu mensagem nova desde entao.
+  return lista.filter((c) => !c.escondidaDaTodas);
+}
+
+// Atualiza o texto dos botoes de filtro com a contagem atual (ex: "Não
+// lidas 107"), igual o WhatsApp de verdade - sem numero quando a contagem
+// e zero, pra nao poluir a barra com "Pausadas 0" o tempo todo.
+function atualizarContadoresFiltro(listaCompleta) {
+  const contagens = {
+    "nao-lidas": listaCompleta.filter(ehConversaNaoLida).length,
+    pausadas: listaCompleta.filter(ehConversaPausada).length,
+    spam: listaCompleta.filter(ehConversaSpam).length,
+  };
+  const rotulos = { "nao-lidas": "Não lidas", pausadas: "Pausadas", spam: "Spam" };
+  for (const [filtro, rotulo] of Object.entries(rotulos)) {
+    const btn = document.querySelector(`.wa-filter-btn[data-filtro="${filtro}"]`);
+    if (!btn) continue;
+    const n = contagens[filtro];
+    btn.textContent = n > 0 ? `${rotulo} ${n}` : rotulo;
+  }
+}
+
+async function carregarConversas() {
+  try {
+    const url = termoBuscaConversas
+      ? `/api/conversas/buscar?q=${encodeURIComponent(termoBuscaConversas)}`
+      : "/api/conversas";
+    const res = await fetch(url);
+    const data = await res.json();
+    ultimasConversasCarregadas = data.conversas || [];
+    // busca ativa mostra so os resultados (como o WhatsApp de verdade -
+    // a busca sobrepoe as abas Todas/Pausadas)
+    const lista = termoBuscaConversas ? ultimasConversasCarregadas : aplicarFiltroConversas(ultimasConversasCarregadas);
+    renderListaConversas(lista);
+    // So atualiza os contadores dos botoes quando NAO esta buscando -
+    // durante uma busca, ultimasConversasCarregadas vira o resultado da
+    // busca (nao a lista completa), entao contar a partir dela daria
+    // numeros errados nos botoes.
+    if (!termoBuscaConversas) atualizarContadoresFiltro(ultimasConversasCarregadas);
+    existemMensagensNaoLidas = ultimasConversasCarregadas.some((c) => (c.naoLidas || 0) > 0);
+
+    // Som "suave" (1 vez) quando alguma conversa SEM alerta ativo ficou nao
+    // lida - exclui as com alerta pra nao tocar os dois sons juntos (essas
+    // ja tem o som "urgente" cuidando delas, enquanto nao visto).
+    const naoLidasSemAlerta = ultimasConversasCarregadas.filter(
+      (c) => (c.naoLidas || 0) > 0 && !(c.corAlerta && !c.alertaVisto)
+    ).length;
+    if (naoLidasSemAlerta > ultimaContagemNaoLidas) {
+      tocarSomMensagem();
+    }
+    ultimaContagemNaoLidas = naoLidasSemAlerta;
+
+    atualizarFaviconGeral();
+  } catch {
+    // silencioso - nao trava a pagina se der erro nessa checagem
+  }
+}
+
+function inicialDoNome(nome) {
+  const limpo = (nome || "").trim();
+  return limpo ? limpo[0] : "?";
+}
+
+function formatarHora(ts) {
+  if (!ts) return "";
+  return new Date(ts).toLocaleTimeString("pt-BR", {
+    hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo",
+  });
+}
+
+// Com segundos - so pra linha "Enviada as" do progresso de disparo em
+// massa, pra ficar visivel que os envios sao espacados de verdade (o
+// formato sem segundos faz varios envios dentro do mesmo minuto parecerem
+// simultaneos, quando na verdade tem 8-23s de pausa entre eles).
+function formatarHoraComSegundos(ts) {
+  if (!ts) return "";
+  return new Date(ts).toLocaleTimeString("pt-BR", {
+    hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: "America/Sao_Paulo",
+  });
+}
+
+// Pausa ou retoma o bot pra um telefone especifico, direto da lista (sem
+// precisar abrir a conversa). Usado pelo botao ▶️/⏸️ de cada item.
+async function alternarPausaConversa(phone, pausadaAgora) {
+  try {
+    const rota = pausadaAgora ? "/api/retomar" : "/api/pausar";
+    await fetch(rota, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ phone }),
+    });
+    await carregarConversas();
+    if (conversaSelecionada === phone) atualizarStatusPausaChat(phone);
+  } catch {
+    alert("Erro ao alterar o status do bot pra essa conversa.");
+  }
+}
+
+// Marca/desmarca um telefone como spam, direto da lista. Uma vez marcado,
+// o bot para de responder esse numero automaticamente (backend cuida disso).
+async function alternarSpamConversa(phone, spamAgora) {
+  try {
+    const rota = spamAgora ? "/api/spam/desmarcar" : "/api/spam/marcar";
+    await fetch(rota, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ phone }),
+    });
+    await carregarConversas();
+  } catch {
+    alert("Erro ao marcar/desmarcar spam.");
+  }
+}
+
+function renderListaConversas(conversas) {
+  const container = document.getElementById("lista-conversas");
+  container.innerHTML = "";
+  if (conversas.length === 0) {
+    let msg = "Nenhuma conversa ainda.";
+    if (termoBuscaConversas) msg = `Nenhuma conversa encontrada para "${escapeHtml(termoBuscaConversas)}".`;
+    else if (filtroConversas === "nao-lidas") msg = "Nenhuma conversa não lida no momento.";
+    else if (filtroConversas === "pausadas") msg = "Nenhuma conversa pausada no momento.";
+    else if (filtroConversas === "spam") msg = "Nenhum contato marcado como spam.";
+    container.innerHTML = `<div class="empty" style="padding:16px; color:#8696a0;">${msg}</div>`;
+    return;
+  }
+  for (const c of conversas) {
+    const div = document.createElement("div");
+    // Destaque CHEIO (borda+fundo) so quando o alerta ainda nao foi
+    // RESOLVIDO (nao so "visto" - abrir a conversa nao tira mais esse
+    // destaque, so o botao "Resolvido" faz isso agora).
+    const naoVisto = c.corAlerta && !c.alertaVisto;
+    div.className = "wa-item"
+      + (c.phone === conversaSelecionada ? " selecionada" : "")
+      + (naoVisto ? (c.corAlerta === "vermelho" ? " alerta" : " alerta-midia") : "");
+    const nomeExibido = c.nomeContato || c.phone;
+    const quemFalouPorUltimo = c.lastRole === "assistant" ? (c.lastHuman ? "Você: " : "Bot: ") : "";
+    const emojiAlerta = naoVisto ? (c.corAlerta === "vermelho" ? "🔴 " : "🟠 ") : "";
+    const bolinhaVisto = (c.corAlerta && c.alertaVisto)
+      ? `<span class="wa-item-alert-dot ${c.corAlerta}" title="${c.corAlerta === "vermelho" ? "Alerta vermelho" : "Alerta laranja"} sendo resolvido"></span>`
+      : "";
+    // So aparece pra quem JA esta marcado como spam - clique direito no
+    // item (ver menu de contexto) e o jeito de marcar/desmarcar agora.
+    const spamEmoji = c.spam ? `<span class="wa-item-spam-emoji" title="Marcado como spam">⚠️</span>` : "";
+    const checkboxHtml = modoSelecao
+      ? `<input type="checkbox" class="wa-item-checkbox" data-phone="${c.phone}" ${telefonesSelecionados.has(c.phone) ? "checked" : ""} />`
+      : "";
+    const temNaoLidas = (c.naoLidas || 0) > 0;
+    const badgeNaoLidas = temNaoLidas
+      ? `<span class="wa-item-unread-badge">${c.naoLidas > 99 ? "99+" : c.naoLidas}</span>`
+      : (c.naoLidaForcada ? `<span class="wa-item-unread-dot" title="Marcada como não lida"></span>` : "");
+    // Enquanto pausada: mostra "pausado M:SS" contando regressivamente (ver
+    // atualizarContadoresDePausaNaLista, chamado a cada 1s) em vez da
+    // antiga bolinha vermelha - da pra ver de relance quanto falta.
+    // Contato marcado como SPAM nunca recebe resposta do bot de qualquer
+    // jeito (ver src/index.js), entao o tempo de pausa nao faz sentido pra
+    // ele - fica sempre escondido nesse caso, mesmo que exista pausa
+    // registrada por baixo.
+    const pausaHtml = (c.pausada && !naoVisto && !c.spam)
+      ? `<span class="wa-item-pausada-texto" data-pausada-ate="${c.pausadaAte || 0}" title="Bot pausado"></span>`
+      : "";
+    div.innerHTML = `
+      ${checkboxHtml}
+      <div class="wa-avatar-wrap">
+        <div class="wa-avatar">${escapeHtml(inicialDoNome(nomeExibido))}</div>
+      </div>
+      <div class="wa-item-body">
+        <div class="wa-item-top">
+          <span class="wa-item-name">${emojiAlerta}${bolinhaVisto}${escapeHtml(nomeExibido)} ${spamEmoji}</span>
+          ${pausaHtml}
+        </div>
+        <div class="wa-item-preview">
+          <span>${quemFalouPorUltimo}${escapeHtml((c.lastMessage || "").slice(0, 55))}</span>
+        </div>
+      </div>
+      ${!modoSelecao ? `
+        <div class="wa-item-meta">
+          <span class="wa-item-time${(temNaoLidas || c.naoLidaForcada) ? " nao-lida" : ""}" title="${formatarDataHoraCompleta(c.lastAt)}">${formatarTempoRelativo(c.lastAt)}</span>
+          ${badgeNaoLidas}
+        </div>
+      ` : ""}
+    `;
+    if (modoSelecao) {
+      div.addEventListener("click", (e) => {
+        if (e.target.classList.contains("wa-item-checkbox")) return; // deixa o proprio checkbox cuidar disso
+        alternarSelecaoConversa(c.phone);
+      });
+      div.querySelector(".wa-item-checkbox").addEventListener("change", () => alternarSelecaoConversa(c.phone));
+    } else {
+      div.addEventListener("click", () => abrirChat(c.phone, c.nomeContato));
+      div.addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+        abrirMenuContextoConversa(e.clientX, e.clientY, c);
+      });
+    }
+    container.appendChild(div);
+  }
+  atualizarContadoresDePausaNaLista();
+}
+
+// ---------- Menu de contexto (clique direito num item da lista) ----------
+// So um menu aberto por vez - fecha sozinho ao clicar em qualquer lugar,
+// rolar a lista, ou apertar Esc.
+let menuContextoAtual = null;
+
+function fecharMenuContextoConversa() {
+  if (menuContextoAtual) {
+    menuContextoAtual.remove();
+    menuContextoAtual = null;
+  }
+}
+
+function abrirMenuContextoConversa(x, y, c) {
+  fecharMenuContextoConversa();
+  const menu = document.createElement("div");
+  menu.className = "wa-context-menu";
+  menu.innerHTML = `
+    ${c.pausada
+      ? `<button class="wa-context-menu-item" data-acao="retomar">▶️ Retomar bot</button>`
+      : `<button class="wa-context-menu-item" data-acao="pausar">⏸️ Pausar bot</button>`}
+    <button class="wa-context-menu-item" data-acao="nao-lida">🟢 Marcar como não lida</button>
+    <button class="wa-context-menu-item" data-acao="spam">${c.spam ? "⚠️ Remover de spam" : "⚠️ Spam"}</button>
+    <button class="wa-context-menu-item perigo" data-acao="excluir">🗑 Excluir</button>
+  `;
+  document.body.appendChild(menu);
+  // Posiciona e depois ajusta se estourar a borda da tela
+  menu.style.left = `${x}px`;
+  menu.style.top = `${y}px`;
+  const rect = menu.getBoundingClientRect();
+  if (rect.right > window.innerWidth) menu.style.left = `${Math.max(4, x - rect.width)}px`;
+  if (rect.bottom > window.innerHeight) menu.style.top = `${Math.max(4, y - rect.height)}px`;
+
+  if (c.pausada) {
+    menu.querySelector('[data-acao="retomar"]').addEventListener("click", () => {
+      fecharMenuContextoConversa();
+      alternarPausaConversa(c.phone, true);
+    });
+  } else {
+    menu.querySelector('[data-acao="pausar"]').addEventListener("click", () => {
+      fecharMenuContextoConversa();
+      alternarPausaConversa(c.phone, false);
+    });
+  }
+
+  menu.querySelector('[data-acao="nao-lida"]').addEventListener("click", async () => {
+    fecharMenuContextoConversa();
+    await fetch("/api/conversas/marcar-nao-lida", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ phone: c.phone }),
+    });
+    await carregarConversas();
+  });
+
+  menu.querySelector('[data-acao="spam"]').addEventListener("click", () => {
+    fecharMenuContextoConversa();
+    alternarSpamConversa(c.phone, c.spam);
+  });
+  menu.querySelector('[data-acao="excluir"]').addEventListener("click", async () => {
+    fecharMenuContextoConversa();
+    if (!confirm(`Excluir a conversa com ${c.nomeContato || c.phone} permanentemente? Isso apaga o histórico local (não mexe no WhatsApp de verdade) e não pode ser desfeito.`)) return;
+    await fetch("/api/conversas/excluir", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ phones: [c.phone] }),
+    });
+    if (conversaSelecionada === c.phone) {
+      conversaSelecionada = null;
+      document.getElementById("wa-panel").classList.remove("mostrando-chat");
+    }
+    await carregarConversas();
+  });
+
+  menuContextoAtual = menu;
+}
+
+document.addEventListener("click", (e) => {
+  if (menuContextoAtual && !menuContextoAtual.contains(e.target)) fecharMenuContextoConversa();
+});
+document.addEventListener("scroll", fecharMenuContextoConversa, true);
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") fecharMenuContextoConversa();
+});
+
+// Atualiza o texto "pausado M:SS" de cada item da lista a cada segundo,
+// sem precisar esperar o proximo poll do servidor - mesmo padrao ja usado
+// no cronometro do disparo em massa (ver renderProgressoEnvio).
+function atualizarContadoresDePausaNaLista() {
+  document.querySelectorAll(".wa-item-pausada-texto").forEach((el) => {
+    const ate = Number(el.dataset.pausadaAte || 0);
+    if (!ate) { el.textContent = "pausado"; return; }
+    const restanteMs = ate - Date.now();
+    if (restanteMs <= 0) { el.textContent = "pausado"; return; }
+    el.textContent = `pausado ${formatarContagemRegressiva(restanteMs)}`;
+  });
+}
+setInterval(atualizarContadoresDePausaNaLista, 1000);
+
+// ---------- Modo de selecao (excluir conversas em lote) ----------
+
+let modoSelecao = false;
+let telefonesSelecionados = new Set();
+
+function atualizarBarraSelecao() {
+  const n = telefonesSelecionados.size;
+  document.getElementById("contagem-selecionadas").textContent = n;
+  document.getElementById("contagem-selecionadas-lida").textContent = n;
+  document.getElementById("btn-excluir-selecionadas").disabled = n === 0;
+  document.getElementById("btn-marcar-lida-selecionadas").disabled = n === 0;
+  const lista = termoBuscaConversas ? ultimasConversasCarregadas : aplicarFiltroConversas(ultimasConversasCarregadas);
+  const todasMarcadas = lista.length > 0 && lista.every((c) => telefonesSelecionados.has(c.phone));
+  document.getElementById("chk-selecionar-todas").checked = todasMarcadas;
+}
+
+function alternarSelecaoConversa(phone) {
+  if (telefonesSelecionados.has(phone)) telefonesSelecionados.delete(phone);
+  else telefonesSelecionados.add(phone);
+  const lista = termoBuscaConversas ? ultimasConversasCarregadas : aplicarFiltroConversas(ultimasConversasCarregadas);
+  renderListaConversas(lista);
+  atualizarBarraSelecao();
+}
+
+function entrarModoSelecao() {
+  modoSelecao = true;
+  telefonesSelecionados.clear();
+  document.getElementById("btn-modo-selecao").classList.add("ativo");
+  document.getElementById("wa-filter-row").style.display = "none";
+  document.getElementById("wa-selection-bar").style.display = "flex";
+  const lista = termoBuscaConversas ? ultimasConversasCarregadas : aplicarFiltroConversas(ultimasConversasCarregadas);
+  renderListaConversas(lista);
+  atualizarBarraSelecao();
+}
+
+function sairModoSelecao() {
+  modoSelecao = false;
+  telefonesSelecionados.clear();
+  document.getElementById("btn-modo-selecao").classList.remove("ativo");
+  document.getElementById("wa-filter-row").style.display = "flex";
+  document.getElementById("wa-selection-bar").style.display = "none";
+  const lista = termoBuscaConversas ? ultimasConversasCarregadas : aplicarFiltroConversas(ultimasConversasCarregadas);
+  renderListaConversas(lista);
+}
+
+document.getElementById("btn-modo-selecao").addEventListener("click", () => {
+  if (modoSelecao) sairModoSelecao();
+  else entrarModoSelecao();
+});
+
+document.getElementById("btn-cancelar-selecao").addEventListener("click", sairModoSelecao);
+
+document.getElementById("chk-selecionar-todas").addEventListener("change", (e) => {
+  const lista = termoBuscaConversas ? ultimasConversasCarregadas : aplicarFiltroConversas(ultimasConversasCarregadas);
+  if (e.target.checked) {
+    lista.forEach((c) => telefonesSelecionados.add(c.phone));
+  } else {
+    lista.forEach((c) => telefonesSelecionados.delete(c.phone));
+  }
+  renderListaConversas(lista);
+  atualizarBarraSelecao();
+});
+
+document.getElementById("btn-excluir-selecionadas").addEventListener("click", async () => {
+  const n = telefonesSelecionados.size;
+  if (n === 0) return;
+  if (!confirm(`Excluir ${n} conversa${n > 1 ? "s" : ""} permanentemente? Isso apaga o histórico local (não mexe no WhatsApp de verdade) e não pode ser desfeito.`)) return;
+  const btn = document.getElementById("btn-excluir-selecionadas");
+  btn.disabled = true;
+  try {
+    await fetch("/api/conversas/excluir", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ phones: Array.from(telefonesSelecionados) }),
+    });
+    if (telefonesSelecionados.has(conversaSelecionada)) {
+      conversaSelecionada = null;
+      document.getElementById("wa-panel").classList.remove("mostrando-chat");
+    }
+    sairModoSelecao();
+    await carregarConversas();
+  } catch {
+    alert("Erro ao excluir as conversas selecionadas.");
+    btn.disabled = false;
+  }
+});
+
+document.getElementById("btn-marcar-lida-selecionadas").addEventListener("click", async () => {
+  const n = telefonesSelecionados.size;
+  if (n === 0) return;
+  const btn = document.getElementById("btn-marcar-lida-selecionadas");
+  btn.disabled = true;
+  try {
+    await fetch("/api/conversas/marcar-lida", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ phones: Array.from(telefonesSelecionados) }),
+    });
+    sairModoSelecao();
+    await carregarConversas();
+  } catch {
+    alert("Erro ao marcar as conversas selecionadas como lidas.");
+    btn.disabled = false;
+  }
+});
+
+async function abrirChat(phone, nomeContato) {
+  conversaSelecionada = phone;
+  document.getElementById("wa-panel").classList.add("mostrando-chat");
+  const nomeExibido = nomeContato || phone;
+  document.getElementById("chat-avatar").textContent = inicialDoNome(nomeExibido);
+  document.getElementById("chat-phone").textContent = nomeContato ? `${nomeContato} (${phone})` : phone;
+  document.getElementById("chat-input").value = "";
+  document.getElementById("sugestao-status").textContent = "";
+  // marcar como "vista" agora acontece no servidor, dentro de
+  // carregarHistoricoChat (ver /api/conversa/:phone) - assim a contagem de
+  // nao lidas fica correta em qualquer dispositivo, nao so nesse navegador.
+  await carregarHistoricoChat(phone);
+  await atualizarStatusPausaChat(phone);
+  carregarConversas(); // re-renderiza a lista pra marcar a conversa selecionada
+}
+
+// So tem efeito visual em celular/tablet (retrato) - volta a mostrar a
+// lista de conversas em tela cheia, sem fechar a conversa (o historico
+// continua carregado, e reabrir a mesma conversa e instantaneo).
+function voltarParaLista() {
+  document.getElementById("wa-panel").classList.remove("mostrando-chat");
+}
+document.getElementById("btn-voltar-lista").addEventListener("click", voltarParaLista);
+
+// Gesto de "arrastar da borda esquerda pra direita" pra voltar da conversa
+// pra lista, igual o WhatsApp (e o proprio iOS/Android) - so ativo no
+// layout mobile (max-width 900px, mesmo breakpoint do CSS), e so quando o
+// arrasto comeca perto da borda esquerda da tela, pra nao atrapalhar
+// scroll normal ou outros toques dentro da conversa.
+(function configurarSwipeVoltar() {
+  const area = document.getElementById("chat-card");
+  if (!area) return;
+  let inicioX = 0;
+  let inicioY = 0;
+  let rastreando = false;
+
+  area.addEventListener(
+    "touchstart",
+    (e) => {
+      if (window.innerWidth > 900) return;
+      if (e.touches.length !== 1) return;
+      inicioX = e.touches[0].clientX;
+      inicioY = e.touches[0].clientY;
+      rastreando = inicioX < 60; // so conta como possivel "voltar" se comecou perto da borda
+    },
+    { passive: true }
+  );
+
+  area.addEventListener(
+    "touchend",
+    (e) => {
+      if (!rastreando) return;
+      rastreando = false;
+      const toque = e.changedTouches[0];
+      if (!toque) return;
+      const dx = toque.clientX - inicioX;
+      const dy = toque.clientY - inicioY;
+      // Arrasto predominantemente horizontal, pra direita, de pelo menos 80px
+      if (dx > 80 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+        voltarParaLista();
+      }
+    },
+    { passive: true }
+  );
+})();
+
+async function carregarHistoricoChat(phone) {
+  try {
+    const res = await fetch(`/api/conversa/${phone}`);
+    const data = await res.json();
+    renderMensagensChat(data.historico || []);
+  } catch {
+    // silencioso
+  }
+}
+
+function formatarUsd(valor) {
+  if (valor === undefined || valor === null) return "";
+  if (valor < 0.01) return `US$ ${valor.toFixed(4)}`;
+  return `US$ ${valor.toFixed(2)}`;
+}
+
+function renderMensagensChat(historico) {
+  const container = document.getElementById("chat-messages");
+  const estavaNoFim = container.scrollTop + container.clientHeight >= container.scrollHeight - 40;
+  container.innerHTML = "";
+  for (const m of historico) {
+    const div = document.createElement("div");
+    const ehSaida = m.role === "assistant";
+    div.className = "wa-bubble " + (ehSaida ? "out" : "in");
+    const hora = formatarHora(m.at);
+    const quem = ehSaida ? (m.human ? "Você" : "Bot") : null;
+    const custo = ehSaida && m.custoUsd ? ` · ${formatarUsd(m.custoUsd)}` : "";
+    const metaTexto = quem ? `${quem} · ${hora}${custo}` : hora;
+    // mensagens antigas (importadas antes do campo "id" existir) nao tem id -
+    // nesse caso usa o "at" (timestamp) como chave, igual o backend aceita.
+    const chaveMensagem = m.id || String(m.at);
+    div.innerHTML = `
+      <button class="wa-del" title="Excluir mensagem" data-id="${escapeHtml(chaveMensagem)}">✕</button>
+      ${escapeHtml(m.content)}<span class="wa-meta">${metaTexto}</span>
+    `;
+    container.appendChild(div);
+  }
+  container.querySelectorAll(".wa-del").forEach((btn) => {
+    btn.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      if (!confirm("Excluir esta mensagem do histórico?")) return;
+      await excluirMensagemChat(btn.dataset.id);
+    });
+  });
+  if (estavaNoFim || historico.length <= 1) container.scrollTop = container.scrollHeight;
+}
+
+// Exclui uma mensagem do historico local (nao desfaz a entrega real no
+// WhatsApp - so remove do registro que o painel exibe e que o bot usa
+// como contexto de conversa).
+async function excluirMensagemChat(id) {
+  if (!conversaSelecionada) return;
+  try {
+    const res = await fetch("/api/mensagem/excluir", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ phone: conversaSelecionada, id }),
+    });
+    if (!res.ok) throw new Error("falha ao excluir");
+    await carregarHistoricoChat(conversaSelecionada);
+  } catch {
+    alert("Não foi possível excluir a mensagem. Tente de novo.");
+  }
+}
+
+let pausaChatAtual = null; // { motivo, until } da conversa aberta no momento, ou null se nao pausada
+
+async function atualizarStatusPausaChat(phone) {
+  try {
+    const [resPausa, resMidia] = await Promise.all([
+      fetch("/api/pausados"),
+      fetch("/api/alertas-midia"),
+    ]);
+    const dataPausa = await resPausa.json();
+    const dataMidia = await resMidia.json();
+    const pausa = (dataPausa.pausados || []).find((p) => p.phone === phone);
+    const alertaMidia = (dataMidia.alertas || []).find((a) => a.phone === phone);
+    const btnRetomar = document.getElementById("btn-retomar-bot");
+    const btnResolver = document.getElementById("btn-resolver-alerta");
+
+    pausaChatAtual = pausa ? { motivo: pausa.motivo, until: pausa.until } : null;
+    renderStatusPausaChat();
+    btnRetomar.style.display = pausa ? "inline-block" : "none";
+
+    // O botao "Resolvido" aparece sempre que existe um alerta ativo pra
+    // essa conversa (vermelho e/ou laranja) - visto ou nao, ja que abrir a
+    // conversa ja marca como visto automaticamente de qualquer forma.
+    const temAlertaAtivo = (pausa && pausa.precisaAtencao) || !!alertaMidia;
+    btnResolver.style.display = temAlertaAtivo ? "inline-block" : "none";
+  } catch {
+    // silencioso
+  }
+}
+
+// So monta o TEXTO a partir do que ja foi buscado (pausaChatAtual) - nao
+// faz nenhuma chamada de rede. Chamado a cada segundo (ver setInterval
+// abaixo) pra o cronometro regressivo andar liso, sem depender do polling
+// de 4 em 4s que traz o dado novo do servidor.
+function renderStatusPausaChat() {
+  const statusEl = document.getElementById("chat-status");
+  if (!pausaChatAtual) {
+    statusEl.textContent = "🟢 Bot ativo";
+    return;
+  }
+  const restanteMs = pausaChatAtual.until - Date.now();
+  if (restanteMs <= 0) {
+    // ja deveria ter despausado sozinho - mostra "ativo" desde ja, o
+    // proximo polling confirma isso com o servidor
+    statusEl.textContent = "🟢 Bot ativo";
+    return;
+  }
+  const cronometro = formatarContagemRegressiva(restanteMs);
+  statusEl.textContent = `🔴 Bot pausado (${pausaChatAtual.motivo}) · despausa em ${cronometro}`;
+}
+
+setInterval(() => {
+  if (conversaSelecionada) renderStatusPausaChat();
+}, 1000);
+
+document.getElementById("btn-retomar-bot").addEventListener("click", async () => {
+  if (!conversaSelecionada) return;
+  await fetch("/api/retomar", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ phone: conversaSelecionada }),
+  });
+  atualizarStatusPausaChat(conversaSelecionada);
+});
+
+document.getElementById("btn-resolver-alerta").addEventListener("click", async () => {
+  if (!conversaSelecionada) return;
+  await fetch("/api/alertas/resolver", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ phone: conversaSelecionada }),
+  });
+  atualizarStatusPausaChat(conversaSelecionada);
+  carregarConversas();
+});
+
+async function enviarMensagemChat() {
+  const input = document.getElementById("chat-input");
+  const texto = input.value.trim();
+  if (!texto || !conversaSelecionada) return;
+  const btn = document.getElementById("btn-enviar-chat");
+  btn.disabled = true;
+  try {
+    const res = await fetch("/api/responder", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ phone: conversaSelecionada, message: texto }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || "Erro ao enviar");
+    }
+    input.value = "";
+    await carregarHistoricoChat(conversaSelecionada);
+    await atualizarStatusPausaChat(conversaSelecionada);
+    carregarConversas();
+  } catch (err) {
+    alert("Erro: " + err.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+document.getElementById("btn-enviar-chat").addEventListener("click", enviarMensagemChat);
+document.getElementById("chat-input").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) {
+    e.preventDefault();
+    enviarMensagemChat();
+  }
+});
+
+// Pede pro Claude gerar um rascunho de resposta com base no historico da
+// conversa - so preenche o campo de texto, nao envia nada sozinho. A
+// pessoa pode editar livremente antes de clicar em "Enviar".
+async function sugerirResposta() {
+  if (!conversaSelecionada) return;
+  const btn = document.getElementById("btn-sugerir-resposta");
+  const status = document.getElementById("sugestao-status");
+  btn.disabled = true;
+  status.textContent = "Pensando...";
+  try {
+    const res = await fetch("/api/sugerir-resposta", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ phone: conversaSelecionada }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Erro ao gerar sugestao");
+    const input = document.getElementById("chat-input");
+    input.value = data.sugestao;
+    input.focus();
+    status.textContent = "";
+  } catch (err) {
+    status.textContent = "Erro: " + err.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+document.getElementById("btn-sugerir-resposta").addEventListener("click", sugerirResposta);
+
+// Desenha um favicon simples (circulo colorido) via canvas, sem precisar
+// de arquivo de imagem. 6 estados possiveis, cruzando cor (vazio / laranja
+// / vermelho / verde) com "nao visto" (pintado, piscando) vs "visto/sendo
+// resolvido" (so contorno, parado) - "vazio" tambem e so contorno, mas
+// nunca pisca, ja que nao ha nada acontecendo:
+//   vazio             - cinza, contorno, parado (nada pendente)
+//   laranja-nvisto    - laranja pintado piscando (midia recebida, nao visto)
+//   laranja-visto     - laranja so contorno, parado (sendo resolvido)
+//   vermelho-nvisto   - vermelho pintado piscando (precisa atencao, nao visto)
+//   vermelho-visto    - vermelho so contorno, parado (sendo resolvido)
+//   verde-nvisto      - verde-limao pintado piscando (mensagem nova comum)
+const CORES_FAVICON = {
+  "laranja-nvisto": "#E0A852", "laranja-visto": "#E0A852",
+  "vermelho-nvisto": "#C0432B", "vermelho-visto": "#C0432B",
+  "verde-nvisto": "#9ACD32",
+};
+function faviconPisca(estado) {
+  return estado.endsWith("-nvisto");
+}
+
+let estadoFaviconAtual = "vazio";
+let faviconAceso = true; // alterna a cada tique do piscar
+
+function desenharFaviconFrame() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 32; canvas.height = 32;
+  const ctx = canvas.getContext("2d");
+  ctx.beginPath();
+  ctx.arc(16, 16, 12, 0, 2 * Math.PI);
+
+  const cor = CORES_FAVICON[estadoFaviconAtual];
+  if (!cor) {
+    // "vazio": cinza, so contorno, nunca piscando
+    ctx.strokeStyle = "#5B7072";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  } else if (!faviconPisca(estadoFaviconAtual)) {
+    // "visto/sendo resolvido": so contorno da cor, parado (nao alterna)
+    ctx.strokeStyle = cor;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  } else if (faviconAceso) {
+    ctx.fillStyle = cor;
+    ctx.fill();
+  } else {
+    // metade do ciclo do piscar: contorno, pra dar o efeito de piscar
+    ctx.strokeStyle = cor;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  }
+
+  // Troca o elemento <link> inteiro em vez de so mudar o "href" - varios
+  // navegadores (Chrome principalmente) nao re-renderizam o favicon de
+  // forma confiavel so com a troca de atributo num piscar rapido/repetido,
+  // so quando o elemento em si e substituido.
+  const antigo = document.getElementById("favicon");
+  const novo = document.createElement("link");
+  novo.id = "favicon";
+  novo.rel = "icon";
+  novo.href = canvas.toDataURL("image/png");
+  antigo.replaceWith(novo);
+}
+
+// Decide o estado final do favicon E o titulo da aba, olhando pra lista de
+// conversas ja carregada (cada uma ja vem com corAlerta/alertaVisto
+// calculados pelo backend - ver enriquecerConversas em admin-server.js).
+// Prioridade: vermelho > laranja > verde > vazio; dentro de cada cor, "nao
+// visto" sempre aparece antes de "sendo resolvido".
+function atualizarFaviconGeral() {
+  const temVermelhoNaoVisto = ultimasConversasCarregadas.some((c) => c.corAlerta === "vermelho" && !c.alertaVisto);
+  const temVermelhoVisto = ultimasConversasCarregadas.some((c) => c.corAlerta === "vermelho" && c.alertaVisto);
+  const temLaranjaNaoVisto = ultimasConversasCarregadas.some((c) => c.corAlerta === "laranja" && !c.alertaVisto);
+  const temLaranjaVisto = ultimasConversasCarregadas.some((c) => c.corAlerta === "laranja" && c.alertaVisto);
+
+  let estado, contagemTitulo;
+  if (temVermelhoNaoVisto) {
+    estado = "vermelho-nvisto";
+    contagemTitulo = ultimasConversasCarregadas.filter((c) => c.corAlerta === "vermelho" && !c.alertaVisto).length;
+  } else if (temVermelhoVisto) {
+    estado = "vermelho-visto";
+  } else if (temLaranjaNaoVisto) {
+    estado = "laranja-nvisto";
+    contagemTitulo = ultimasConversasCarregadas.filter((c) => c.corAlerta === "laranja" && !c.alertaVisto).length;
+  } else if (temLaranjaVisto) {
+    estado = "laranja-visto";
+  } else if (existemMensagensNaoLidas) {
+    estado = "verde-nvisto";
+  } else {
+    estado = "vazio";
+  }
+
+  document.title = contagemTitulo ? `(${contagemTitulo}) Agente IA` : (estado === "verde-nvisto" ? "(1) Agente IA" : "Agente IA");
+  definirEstadoFavicon(estado);
+}
+
+function definirEstadoFavicon(estado) {
+  if (estado === estadoFaviconAtual) return;
+  estadoFaviconAtual = estado;
+  faviconAceso = true;
+  desenharFaviconFrame();
+}
+
+// Um unico intervalo cuida do "piscar" - parado nos estados que nao
+// piscam (vazio, ou qualquer "-visto"), ja que ali nada esta pendente de
+// ver pela primeira vez.
+setInterval(() => {
+  if (!faviconPisca(estadoFaviconAtual)) return;
+  faviconAceso = !faviconAceso;
+  desenharFaviconFrame();
+}, 600);
+
+// ===== Painel de Configurações (engrenagem no canto) =====
+const btnSettings = document.getElementById("btn-settings");
+const settingsPanel = document.getElementById("settings-panel");
+
+btnSettings.addEventListener("click", (e) => {
+  e.stopPropagation();
+  const abrir = settingsPanel.style.display === "none";
+  settingsPanel.style.display = abrir ? "flex" : "none";
+});
+
+// fecha ao clicar fora do painel
+document.addEventListener("click", (e) => {
+  if (settingsPanel.style.display === "none") return;
+  if (e.target.closest("#settings-panel") || e.target.closest("#btn-settings")) return;
+  settingsPanel.style.display = "none";
+});
+
+// ===== Tema escuro (on/off, com preferencia salva) =====
+const btnTema = document.getElementById("btn-toggle-tema");
+let temaEscuro = localStorage.getItem("tema-escuro") === "1";
+
+function aplicarTema() {
+  document.body.classList.toggle("dark", temaEscuro);
+  btnTema.classList.toggle("on", temaEscuro);
+}
+btnTema.addEventListener("click", () => {
+  temaEscuro = !temaEscuro;
+  localStorage.setItem("tema-escuro", temaEscuro ? "1" : "0");
+  aplicarTema();
+});
+aplicarTema();
+
+// ===== Som (on/off, com preferencia salva) =====
+const btnSom = document.getElementById("btn-toggle-som");
+let somAtivado = localStorage.getItem("som-ativado") !== "0"; // ligado por padrao
+
+function aplicarBotaoSom() {
+  btnSom.classList.toggle("on", somAtivado);
+  document.getElementById("label-toggle-som").textContent = somAtivado ? "🔊 Som" : "🔇 Som";
+}
+btnSom.addEventListener("click", () => {
+  somAtivado = !somAtivado;
+  localStorage.setItem("som-ativado", somAtivado ? "1" : "0");
+  aplicarBotaoSom();
+  // ao ativar, toca um bip curto pra confirmar que o audio ja esta liberado
+  // no navegador (evita descobrir só na hora de um alerta real)
+  if (somAtivado) tocarSomMensagem(true);
+});
+aplicarBotaoSom();
+
+// Toca uma nota via osciladores - helper compartilhado pelos dois sons.
+function criarTocarNota(ctx, volume) {
+  return (freq, inicioMs, duracaoMs, tipo) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.frequency.value = freq;
+    osc.type = tipo || "sine";
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    gain.gain.setValueAtTime(volume, ctx.currentTime + inicioMs / 1000);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + (inicioMs + duracaoMs) / 1000);
+    osc.start(ctx.currentTime + inicioMs / 1000);
+    osc.stop(ctx.currentTime + (inicioMs + duracaoMs) / 1000);
+  };
+}
+
+// Som "suave" - toca UMA vez quando chega mensagem nova (nao urgente).
+function tocarSomMensagem(forcar) {
+  if (!somAtivado && !forcar) return;
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const t = criarTocarNota(ctx, 0.45);
+    t(660, 0, 500);
+    t(880, 520, 600);
+  } catch {
+    // navegador pode bloquear audio sem interacao previa
+  }
+}
+
+// Som "urgente" - toca quando precisa de atencao humana, e continua
+// repetindo a cada 15s enquanto o alerta estiver ativo.
+function tocarSomDeAlerta(forcar) {
+  if (!somAtivado && !forcar) return;
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const t = criarTocarNota(ctx, 0.5);
+    for (let i = 0; i < 6; i++) t(1400, i * 140, 100, "square");
+  } catch {
+    // navegador pode bloquear audio sem interacao previa - sem problema,
+    // o visual (favicon + badge) ainda funciona.
+  }
+}
+
+let ultimaAlertaTocado = 0; // usado so pra saber se deve tocar o som de novo
+let existemAlertasAgora = false; // vermelho NAO visto - usado pela repeticao do som a cada 10s
+
+async function atualizarBadgePausas() {
+  try {
+    const res = await fetch("/api/pausados");
+    const data = await res.json();
+    const pausados = data.pausados || [];
+    // O alarme (banner + som) e so pro que ainda NAO foi visto - uma vez
+    // aberto, vira "sendo resolvido" (so a bolinha na lista) e para de
+    // incomodar, ate alguem clicar em "Resolvido".
+    const countNaoVisto = pausados.filter((p) => p.precisaAtencao && !p.visto).length;
+    renderNotificacoes(pausados);
+    existemAlertasAgora = countNaoVisto > 0;
+    atualizarFaviconGeral();
+
+    if (countNaoVisto > ultimaAlertaTocado) {
+      tocarSomDeAlerta();
+    }
+    ultimaAlertaTocado = countNaoVisto;
+  } catch {
+    // silencioso - nao trava a pagina se der erro nessa checagem
+  }
+}
+
+async function carregarCustos() {
+  try {
+    const res = await fetch("/api/custos");
+    const data = await res.json();
+    document.getElementById("custo-widget").style.display = "flex";
+    document.getElementById("custo-hoje").textContent = formatarUsd(data.hoje);
+    document.getElementById("custo-mes").textContent = formatarUsd(data.mes);
+  } catch {
+    // silencioso - nao trava a pagina se der erro nessa checagem
+  }
+}
+// Quantas requisicoes REAIS a Clinicorp cada botao "Ver..." dispara -
+// contado direto no codigo de cada funcao (ortoReminders.js /
+// estimateReminders.js), nao e uma estimativa.
+const CUSTO_REQUISICOES_CLINICORP = {
+  confirmar: 1, // getConfirmList: 1 chamada (listAppointmentsInRange)
+  convite: 4, // getInviteList(3): 3 meses de historico + 1 checagem de agendamentos futuros
+  orcamentos: 3, // getOpenEstimatesList(3): 3 meses de historico
+};
+
+// Guarda o ultimo resultado da API e o instante local em que foi buscado,
+// pra poder "tiquetaquear" o cronometro a cada segundo sem precisar
+// perguntar pro servidor toda hora - so ressincroniza de fato a cada 30s.
+let ultimaCotaClinicorp = null;
+let ultimaCotaClinicorpBuscadaEm = 0;
+
+function formatarContagemRegressiva(ms) {
+  const totalSeg = Math.max(0, Math.round(ms / 1000));
+  const min = Math.floor(totalSeg / 60);
+  const seg = totalSeg % 60;
+  return `${min}:${String(seg).padStart(2, "0")}`;
+}
+
+// Atualiza os badges 🪙 dentro dos botoes "Ver..." e desabilita o botao se
+// a cota restante nao for suficiente para aquela acao (evita gastar uma
+// tentativa fadada a dar erro 429 la na Clinicorp).
+function atualizarBadgesDeCota(restantes) {
+  for (const [chave, custo] of Object.entries(CUSTO_REQUISICOES_CLINICORP)) {
+    const badge = document.getElementById(`token-badge-${chave}`);
+    const btn = document.getElementById(`btn-ver-${chave}`);
+    if (!badge) continue;
+    const suficiente = custo <= restantes;
+    badge.textContent = `🪙 ${custo}`;
+    badge.classList.toggle("insuficiente", !suficiente);
+    if (btn) {
+      btn.disabled = !suficiente;
+      btn.title = suficiente ? "" : `Precisa de ${custo} requisições da cota da Clinicorp, só restam ${restantes} nesta hora.`;
+    }
+  }
+}
+
+function aplicarStatusCotaClinicorp(data) {
+  document.getElementById("custo-widget").style.display = "flex";
+  const proporcao = data.usadas / data.limite;
+  const cor = proporcao >= 1 ? "var(--error)" : proporcao >= 0.8 ? "var(--amber-dark)" : "var(--teal-dark)";
+
+  const valorEl = document.getElementById("quota-clinicorp");
+  valorEl.textContent = `${data.usadas}/${data.limite}`;
+  valorEl.style.color = cor;
+
+  const headerValorEl = document.getElementById("quota-header-valor");
+  if (headerValorEl) {
+    headerValorEl.textContent = `${data.usadas}/${data.limite}`;
+    headerValorEl.style.color = cor;
+    document.getElementById("quota-header-chamadas").style.display = "flex";
+  }
+
+  atualizarBadgesDeCota(data.restantes);
+  document.querySelectorAll(".ver-contagem-btn").forEach(aplicarEstadoBotaoContagem);
+}
+
+// Roda a cada segundo: calcula o tempo restante localmente (sem bater no
+// servidor) a partir do ultimo dado buscado, pra o cronometro parecer "ao
+// vivo" tanto no widget do menu quanto no cabecalho de Chamadas Automáticas.
+function atualizarCronometroCota() {
+  if (!ultimaCotaClinicorp) return;
+  const decorridoMs = Date.now() - ultimaCotaClinicorpBuscadaEm;
+  const restanteMs = Math.max(0, ultimaCotaClinicorp.resetaEmMs - decorridoMs);
+  const texto = restanteMs > 0
+    ? (ultimaCotaClinicorp.restantes === 0
+        ? `esgotada · renova em ${formatarContagemRegressiva(restanteMs)}`
+        : `renova 1 vaga em ${formatarContagemRegressiva(restanteMs)}`)
+    : "";
+
+  const resetEl = document.getElementById("quota-reset");
+  if (resetEl) resetEl.textContent = texto;
+
+  const headerTimerEl = document.getElementById("quota-header-timer");
+  if (headerTimerEl) headerTimerEl.textContent = texto ? `${texto} (janela de 1h)` : "";
+}
+setInterval(atualizarCronometroCota, 1000);
+
+async function carregarCotaClinicorp() {
+  try {
+    const res = await fetch("/api/limite-clinicorp");
+    const data = await res.json();
+    ultimaCotaClinicorp = data;
+    ultimaCotaClinicorpBuscadaEm = Date.now();
+    aplicarStatusCotaClinicorp(data);
+    atualizarCronometroCota();
+  } catch {
+    // silencioso - nao trava a pagina se der erro nessa checagem
+  }
+}
+carregarCotaClinicorp();
+setInterval(carregarCotaClinicorp, 30000); // ressincroniza com o servidor a cada 30s
+
+document.querySelectorAll(".wa-filter-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    filtroConversas = btn.dataset.filtro;
+    document.querySelectorAll(".wa-filter-btn").forEach((b) => b.classList.toggle("active", b === btn));
+    if (!termoBuscaConversas) renderListaConversas(aplicarFiltroConversas(ultimasConversasCarregadas));
+  });
+});
+
+// Busca por nome do contato ou por texto dentro de qualquer mensagem das
+// conversas, igual a busca de verdade do WhatsApp - com debounce pra nao
+// bater no servidor a cada letra digitada.
+let debounceBuscaConversas = null;
+document.getElementById("busca-conversas").addEventListener("input", (e) => {
+  termoBuscaConversas = e.target.value.trim();
+  clearTimeout(debounceBuscaConversas);
+  debounceBuscaConversas = setTimeout(carregarConversas, 300);
+});
+
+document.getElementById("btn-importar-historico").addEventListener("click", async () => {
+  const confirmar = confirm(
+    "Isso vai puxar o histórico de conversas direto do WhatsApp conectado, pra preencher o painel.\n\n" +
+    "Só preenche conversas que AINDA NÃO têm histórico aqui - não sobrescreve nada que já está rodando ao vivo.\n\n" +
+    "Pode demorar um pouco dependendo de quantos contatos você tem. Continuar?"
+  );
+  if (!confirmar) return;
+
+  const btn = document.getElementById("btn-importar-historico");
+  const textoOriginal = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "Importando...";
+  try {
+    const res = await fetch("/api/importar-historico", { method: "POST" });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Erro ao importar");
+    let mensagem =
+      `Importação concluída!\n\n` +
+      `${data.importadas} conversa(s) importada(s)\n` +
+      `${data.jaTinhamHistorico} já tinham histórico (não mexidas)\n` +
+      `${data.semMensagensDeTexto} sem mensagens de texto\n` +
+      `${data.erros} com erro`;
+    if (data.detalhesErros && data.detalhesErros.length > 0) {
+      mensagem += `\n\nDetalhe dos erros:\n` + data.detalhesErros.map((d) => `${d.phone}: ${d.erro}`).join("\n");
+    }
+    alert(mensagem);
+    carregarConversas();
+  } catch (err) {
+    alert("Erro ao importar: " + err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = textoOriginal;
+  }
+});
+
+carregarCustos();
+setInterval(carregarCustos, 30000); // atualiza a cada 30s
+
+// ---------- Pausa GLOBAL do bot ----------
+
+function aplicarEstadoPausaGlobal(pausado) {
+  const btn = document.getElementById("btn-pausa-global");
+  const banner = document.getElementById("global-pause-banner");
+  const icone = btn.querySelector(".wa-icon-rail-icon");
+  const rotulo = btn.querySelector(".wa-icon-rail-label");
+  if (icone) icone.textContent = pausado ? "▶️" : "⏸️";
+  if (rotulo) rotulo.textContent = pausado ? "Retomar" : "Pausa";
+  btn.classList.toggle("pausado", pausado);
+  btn.title = pausado ? "Reativar bot (globalmente pausado)" : "Pausar bot globalmente";
+  banner.classList.toggle("ativo", pausado);
+}
+
+async function carregarPausaGlobal() {
+  try {
+    const res = await fetch("/api/pausa-global");
+    const data = await res.json();
+    aplicarEstadoPausaGlobal(!!data.pausado);
+  } catch {
+    // silencioso
+  }
+}
+
+async function alternarPausaGlobal() {
+  const btn = document.getElementById("btn-pausa-global");
+  const pausadoAgora = btn.classList.contains("pausado");
+  const novoPausado = !pausadoAgora;
+  if (novoPausado && !confirm("Pausar o bot em TODAS as conversas? Ele só volta a responder quando você reativar por aqui.")) return;
+  btn.disabled = true;
+  try {
+    await fetch("/api/pausa-global", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pausado: novoPausado }),
+    });
+    aplicarEstadoPausaGlobal(novoPausado);
+  } catch {
+    alert("Erro ao alterar a pausa global.");
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+document.getElementById("btn-pausa-global").addEventListener("click", alternarPausaGlobal);
+document.getElementById("btn-retomar-global").addEventListener("click", alternarPausaGlobal);
+carregarPausaGlobal();
+setInterval(carregarPausaGlobal, 15000);
+
+carregarConversas();
+setInterval(carregarConversas, 10000);
+
+// ---------- Divisor arrastavel entre a lista e o chat ----------
+(function initResizerChat() {
+  const resizer = document.getElementById("wa-resizer");
+  const sidebar = document.querySelector(".wa-sidebar");
+  const painel = document.getElementById("wa-panel");
+  if (!resizer || !sidebar || !painel) return;
+
+  const MIN_LARGURA = 220;
+  const MAX_LARGURA = 560;
+  const CHAVE_STORAGE = "painel-largura-sidebar";
+
+  const salva = parseInt(localStorage.getItem(CHAVE_STORAGE), 10);
+  if (salva && salva >= MIN_LARGURA && salva <= MAX_LARGURA) {
+    sidebar.style.width = salva + "px";
+  }
+
+  let arrastando = false;
+
+  function mover(clientX) {
+    const painelRect = painel.getBoundingClientRect();
+    let novaLargura = clientX - painelRect.left;
+    novaLargura = Math.max(MIN_LARGURA, Math.min(MAX_LARGURA, novaLargura));
+    sidebar.style.width = novaLargura + "px";
+  }
+
+  function iniciar(clientX) {
+    arrastando = true;
+    resizer.classList.add("arrastando");
+    document.body.style.userSelect = "none";
+  }
+
+  function finalizar() {
+    if (!arrastando) return;
+    arrastando = false;
+    resizer.classList.remove("arrastando");
+    document.body.style.userSelect = "";
+    localStorage.setItem(CHAVE_STORAGE, parseInt(sidebar.style.width, 10));
+  }
+
+  resizer.addEventListener("mousedown", (e) => { iniciar(e.clientX); e.preventDefault(); });
+  window.addEventListener("mousemove", (e) => { if (arrastando) mover(e.clientX); });
+  window.addEventListener("mouseup", finalizar);
+
+  // suporte a touch (tablets em modo paisagem, onde o divisor continua visivel)
+  resizer.addEventListener("touchstart", (e) => { iniciar(e.touches[0].clientX); }, { passive: true });
+  window.addEventListener("touchmove", (e) => { if (arrastando) mover(e.touches[0].clientX); }, { passive: true });
+  window.addEventListener("touchend", finalizar);
+})();
+
+// Enquanto uma conversa esta aberta no painel, atualiza mais rapido - isso
+// e so leitura de arquivo local (nao chama Anthropic nem Z-API), entao o
+// custo disso e praticamente zero mesmo em intervalo curto.
+setInterval(() => {
+  if (conversaSelecionada) {
+    carregarHistoricoChat(conversaSelecionada);
+    atualizarStatusPausaChat(conversaSelecionada);
+  }
+}, 4000);
+
+atualizarBadgePausas();
+setInterval(atualizarBadgePausas, 15000); // confere a cada 15s
+
+// ---------- Status da conexao do WhatsApp (Z-API) ----------
+// Quando a sessao cai, TODA chamada de envio passa a falhar (mesmo que
+// alguma delas ainda volte sem lancar erro) - esse aviso e o jeito de
+// perceber isso na hora, em vez de so notar dias depois que uma mensagem
+// nunca chegou no paciente.
+let whatsappEstavaConectado = true;
+async function checarStatusWhatsapp() {
+  try {
+    const res = await fetch("/api/status-whatsapp");
+    const data = await res.json();
+    // ATENCAO: a Z-API sempre manda um campo "error" preenchido, MESMO
+    // quando esta tudo certo (ex: "You are already connected" e um
+    // "error" com a instancia conectada!). Confiar nesse campo faz o
+    // banner ficar vermelho pra sempre, mesmo depois de reconectar. O
+    // unico campo confiavel pra saber se esta desconectado e "connected".
+    const desconectado = data.connected !== true;
+    const banner = document.getElementById("banner-whatsapp-desconectado");
+    banner.style.display = desconectado ? "block" : "none";
+    if (desconectado && whatsappEstavaConectado) {
+      tocarSomDeAlerta(); // acabou de cair - toca uma vez na hora (respeita o som ativado/desativado)
+    }
+    whatsappEstavaConectado = !desconectado;
+  } catch {
+    // falha de rede ao checar - nao mexe no banner, tenta de novo depois
+  }
+}
+checarStatusWhatsapp();
+setInterval(checarStatusWhatsapp, 20000);
+
+// ---------- Progresso ao vivo do disparo em massa ----------
+
+// Estimativa de tempo (nao exata - o backend usa pausas aleatorias de
+// proposito) so pra dar uma nocao de quanto falta pra cada item aguardando.
+// Numeros batem com bulkSender.js: 8-23s entre mensagens normais, e uma
+// pausa mais longa (60-150s) a cada 5 mensagens.
+function estimarSegundosDeEspera(passosAteAli) {
+  const MEDIA_PAUSA_NORMAL = 15.5;
+  const MEDIA_PAUSA_LONGA = 105;
+  const pausasLongasNoCaminho = Math.floor(passosAteAli / 5);
+  return Math.round(passosAteAli * MEDIA_PAUSA_NORMAL + pausasLongasNoCaminho * MEDIA_PAUSA_LONGA);
+}
+
+function formatarDuracao(segundos) {
+  if (segundos < 60) return `~${segundos}s`;
+  const min = Math.floor(segundos / 60);
+  const seg = segundos % 60;
+  return `~${min}min${seg > 0 ? seg + "s" : ""}`;
+}
+
+// Guarda o ultimo progresso recebido do servidor + a estimativa "base" de
+// segundos restantes de cada item aguardando NO MOMENTO desse poll, junto
+// com o instante (relogio do navegador) em que esse poll chegou. E o que
+// permite o cronometro descontar o tempo real decorrido a cada tique local
+// (renderProgressoEnvio, chamado a cada 1s) em vez de ficar parado
+// mostrando sempre o mesmo numero entre um poll e outro.
+let progressoEstado = null;
+
+function processarProgresso(progresso) {
+  if (!progresso) { progressoEstado = null; return; }
+  const indiceEnviando = progresso.itens.findIndex((i) => i.status === "enviando");
+  let ultimoNaoAguardando = -1;
+  progresso.itens.forEach((i, idx) => { if (i.status !== "aguardando") ultimoNaoAguardando = idx; });
+  const referencia = indiceEnviando >= 0 ? indiceEnviando : ultimoNaoAguardando;
+
+  const baseEstimativas = progresso.itens.map((item, idx) => {
+    if (item.status !== "aguardando") return null;
+    const passos = idx - referencia;
+    return estimarSegundosDeEspera(Math.max(passos, 1));
+  });
+
+  progressoEstado = { progresso, baseEstimativas, recebidoEm: Date.now() };
+}
+
+function renderProgressoEnvio() {
+  const painel = document.getElementById("progresso-envio");
+  const lista = document.getElementById("progresso-envio-lista");
+  const btnPausar = document.getElementById("btn-pausar-progresso");
+  const btnRetomar = document.getElementById("btn-retomar-progresso");
+  const btnExcluirTudo = document.getElementById("btn-excluir-tudo-progresso");
+  const dicaExcluir = document.getElementById("progresso-dica-excluir");
+
+  if (!progressoEstado) {
+    painel.style.display = "none";
+    return;
+  }
+
+  const { progresso, baseEstimativas, recebidoEm } = progressoEstado;
+  const decorridoSeg = Math.floor((Date.now() - recebidoEm) / 1000);
+  const controle = progresso.controle || { pausado: false };
+
+  painel.style.display = "block";
+  const tudoConcluido = !!progresso.finalizadoEm;
+  const aindaTemPendente = progresso.itens.some((i) => i.status === "aguardando");
+  painel.querySelector(".progresso-envio-header strong").textContent = tudoConcluido
+    ? "Envio concluído"
+    : controle.pausado
+    ? "Pausado"
+    : "Enviando mensagens...";
+
+  btnPausar.style.display = !tudoConcluido && !controle.pausado ? "inline-block" : "none";
+  btnRetomar.style.display = !tudoConcluido && controle.pausado ? "inline-block" : "none";
+  btnExcluirTudo.style.display = "inline-block";
+  dicaExcluir.style.display = tudoConcluido || !aindaTemPendente ? "none" : "block";
+
+  lista.innerHTML = "";
+  progresso.itens.forEach((item, idx) => {
+    const div = document.createElement("div");
+    div.className = "progresso-item " + item.status;
+
+    let estadoHtml;
+    if (item.status === "enviado") {
+      estadoHtml = `✅ Enviada às ${formatarHoraComSegundos(item.enviadoEm)}`;
+    } else if (item.status === "erro") {
+      estadoHtml = `❌ Erro`;
+    } else if (item.status === "excluido") {
+      estadoHtml = `🗑 Excluída`;
+    } else if (item.status === "enviando") {
+      estadoHtml = `<span class="progresso-spinner"></span> Enviando...`;
+    } else if (controle.pausado) {
+      estadoHtml = `⏸ Pausado`;
+    } else {
+      // aguardando - desconta o tempo real ja decorrido desde o ultimo
+      // poll da estimativa base, pra contar regressivamente de verdade
+      const restante = Math.max((baseEstimativas[idx] || 0) - decorridoSeg, 0);
+      estadoHtml = `⏳ ${formatarDuracao(restante)}`;
+    }
+
+    div.innerHTML = `<span class="nome">${escapeHtml(item.name)}</span><span class="estado">${estadoHtml}</span>`;
+    if (item.status === "aguardando") {
+      div.title = "Clique para excluir essa mensagem (não será enviada)";
+      div.style.cursor = "pointer";
+      div.addEventListener("click", async () => {
+        await fetch("/api/enviar/cancelar", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ indice: idx }),
+        });
+        atualizarProgressoEnvio();
+      });
+    }
+    lista.appendChild(div);
+  });
+}
+
+async function atualizarProgressoEnvio() {
+  try {
+    const res = await fetch("/api/enviar/progresso");
+    const data = await res.json();
+    processarProgresso(data.progresso);
+    renderProgressoEnvio();
+  } catch {
+    // silencioso
+  }
+}
+
+document.getElementById("btn-pausar-progresso").addEventListener("click", async () => {
+  await fetch("/api/enviar/pausar", { method: "POST" });
+  atualizarProgressoEnvio();
+});
+
+document.getElementById("btn-retomar-progresso").addEventListener("click", async () => {
+  await fetch("/api/enviar/retomar", { method: "POST" });
+  atualizarProgressoEnvio();
+});
+
+document.getElementById("btn-excluir-tudo-progresso").addEventListener("click", async () => {
+  if (!confirm("Excluir esse histórico de envio? As mensagens que ainda não saíram não serão enviadas.")) return;
+  // Sempre faz as duas coisas de uma vez, num clique so: exclui o que
+  // ainda estiver pendente (nao tem problema se nao tiver nenhum) e apaga
+  // o historico inteiro do painel, sem precisar clicar de novo depois.
+  await fetch("/api/enviar/cancelar", { method: "POST" });
+  await fetch("/api/enviar/progresso/limpar", { method: "POST" });
+  progressoEstado = null;
+  document.getElementById("progresso-envio").style.display = "none";
+});
+
+atualizarProgressoEnvio();
+setInterval(atualizarProgressoEnvio, 1500); // resincroniza com o servidor
+setInterval(renderProgressoEnvio, 1000); // tique visual local, sem chamada de rede - e o que faz o cronometro contar de verdade
+
+// Repete o som urgente a cada 15s enquanto houver alerta pendente
+// (independente da checagem de 15s acima, que so toca no momento em que o
+// alerta surge).
+setInterval(() => {
+  if (existemAlertasAgora) tocarSomDeAlerta();
+}, 15000);
+
+const amanha = new Date(Date.now() + 24*60*60*1000).toISOString().slice(0,10);
+// ===== Valores (tabela de preços que o agente usa) =====
+
+function renderListaPrecos(containerId, itens, tipo, formatarValor) {
+  const container = document.getElementById(containerId);
+  if (itens.length === 0) {
+    container.innerHTML = `<div class="empty" style="padding:8px 0; color:var(--muted); font-size:13px;">Nenhum item cadastrado ainda.</div>`;
+    return;
+  }
+  container.innerHTML = itens.map((item) => `
+    <div style="display:flex; align-items:center; gap:10px; padding:8px 0; border-bottom:1px solid var(--border); font-size:13.5px;">
+      <div style="flex:1;">
+        <strong>${escapeHtml(item.nome)}</strong> — ${formatarValor(item)}
+        ${item.notas ? `<div style="color:var(--muted); font-size:12px;">${escapeHtml(item.notas)}</div>` : ""}
+      </div>
+      <button data-tipo="${tipo}" data-id="${item.id}" class="remover-preco" style="background:none; border:none; color:var(--error); cursor:pointer; font-size:16px; padding:4px;">×</button>
+    </div>
+  `).join("");
+
+  container.querySelectorAll(".remover-preco").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      await fetch("/api/precos/remover", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tipo: btn.dataset.tipo, id: btn.dataset.id }),
+      });
+      carregarPrecos();
+    });
+  });
+}
+
+async function carregarPrecos() {
+  try {
+    const res = await fetch("/api/precos");
+    const data = await res.json();
+    renderListaPrecos("lista-precos-por-dente", data.porDente || [], "porDente", (i) => `a partir de R$ ${i.precoPorDente}/dente`);
+    renderListaPrecos("lista-precos-fixo", data.fixo || [], "fixo", (i) => `R$ ${i.preco}`);
+  } catch {
+    // silencioso - nao trava a pagina se der erro nessa checagem
+  }
+}
+
+document.getElementById("btn-add-preco-dente").addEventListener("click", async () => {
+  const nome = document.getElementById("novo-preco-nome-dente").value.trim();
+  const precoPorDente = document.getElementById("novo-preco-valor-dente").value.trim();
+  const notas = document.getElementById("novo-preco-notas-dente").value.trim();
+  if (!nome || !precoPorDente) { alert("Preencha o material e o valor por dente."); return; }
+  await fetch("/api/precos/por-dente", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ nome, precoPorDente, notas }),
+  });
+  document.getElementById("novo-preco-nome-dente").value = "";
+  document.getElementById("novo-preco-valor-dente").value = "";
+  document.getElementById("novo-preco-notas-dente").value = "";
+  carregarPrecos();
+});
+
+document.getElementById("btn-add-preco-fixo").addEventListener("click", async () => {
+  const nome = document.getElementById("novo-preco-nome-fixo").value.trim();
+  const preco = document.getElementById("novo-preco-valor-fixo").value.trim();
+  const notas = document.getElementById("novo-preco-notas-fixo").value.trim();
+  if (!nome || !preco) { alert("Preencha o procedimento e o valor."); return; }
+  await fetch("/api/precos/fixo", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ nome, preco, notas }),
+  });
+  document.getElementById("novo-preco-nome-fixo").value = "";
+  document.getElementById("novo-preco-valor-fixo").value = "";
+  document.getElementById("novo-preco-notas-fixo").value = "";
+  carregarPrecos();
+});
+</script>
+
+</body>
+</html>

@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Assistente de Configuração</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #F3F7F6; --card: #FFFFFF; --teal: #0E5C63; --teal-dark: #0A4348;
+    --amber: #DB8A2C; --amber-dark: #B96F1B; --text: #1C2B2C; --muted: #5B7072;
+    --border: #DCE6E5; --success: #2F8F5B; --success-bg: #EAF6EF;
+    --error: #C0432B; --error-bg: #FCEBE7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: 'Inter', sans-serif; }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 40px 24px 80px; }
+  .eyebrow { font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--amber-dark); font-weight: 600; margin-bottom: 8px; }
+  h1 { font-family: 'Fraunces', serif; font-weight: 600; font-size: 28px; margin: 0 0 6px; color: var(--teal-dark); }
+  .steps { display: flex; gap: 6px; margin: 20px 0 32px; }
+  .steps .dot { flex: 1; height: 4px; border-radius: 100px; background: var(--border); }
+  .steps .dot.active { background: var(--teal); }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 28px; }
+  .card h2 { font-family: 'Fraunces', serif; font-size: 20px; font-weight: 600; margin: 0 0 6px; color: var(--teal-dark); }
+  .card .desc { color: var(--muted); font-size: 14px; margin: 0 0 20px; line-height: 1.5; }
+  .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
+  label { font-size: 13px; font-weight: 500; color: var(--muted); }
+  input[type="text"], input[type="password"], input[type="number"], textarea {
+    font-family: inherit; font-size: 14px; padding: 10px 12px; border-radius: 8px;
+    border: 1px solid var(--border); color: var(--text); width: 100%;
+  }
+  textarea { resize: vertical; min-height: 60px; }
+  .row { display: flex; gap: 10px; align-items: flex-end; }
+  .row .field { flex: 1; margin-bottom: 0; }
+  button { font-family: inherit; font-size: 14px; font-weight: 600; padding: 10px 18px; border-radius: 8px; border: none; cursor: pointer; }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-primary { background: var(--teal); color: white; }
+  .btn-primary:hover:not(:disabled) { background: var(--teal-dark); }
+  .btn-secondary { background: transparent; color: var(--teal); border: 1px solid var(--border); }
+  .btn-test { background: #EEF4F3; color: var(--teal-dark); font-size: 13px; padding: 8px 14px; }
+  .nav { display: flex; justify-content: space-between; margin-top: 24px; }
+  .test-result { font-size: 13px; padding: 8px 10px; border-radius: 8px; margin-top: 10px; display: none; }
+  .test-result.ok { background: var(--success-bg); color: var(--success); display: block; }
+  .test-result.fail { background: var(--error-bg); color: var(--error); display: block; }
+  .helper { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+  .specialist-row { border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-bottom: 10px; }
+  .specialist-row .remove { background: transparent; color: var(--error); font-size: 12px; padding: 4px 8px; float: right; }
+  .business-option { border: 1px solid var(--border); border-radius: 8px; padding: 10px; margin-top: 8px; cursor: pointer; font-size: 13px; }
+  .business-option:hover { border-color: var(--teal); }
+  .business-option.selected { border-color: var(--teal); background: #EEF4F3; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="eyebrow">Configuração inicial</div>
+  <h1>Assistente de Configuração</h1>
+  <div class="steps" id="steps"></div>
+
+  <!-- Passo 1: Anthropic -->
+  <div class="card step" data-step="1">
+    <h2>1. Chave da Anthropic (Claude)</h2>
+    <p class="desc">Encontrada em console.anthropic.com → API Keys.</p>
+    <div class="field">
+      <label>API Key</label>
+      <input type="password" id="anthropicApiKey" placeholder="sk-ant-api03-..." />
+    </div>
+    <button class="btn-test" onclick="testarAnthropic()">Testar conexão</button>
+    <div class="test-result" id="test-anthropic"></div>
+  </div>
+
+  <!-- Passo 2: Z-API -->
+  <div class="card step" data-step="2" style="display:none">
+    <h2>2. WhatsApp (Z-API)</h2>
+    <p class="desc">Encontrados no painel da sua instância em z-api.io.</p>
+    <div class="field"><label>Instance ID</label><input type="text" id="zapiInstanceId" /></div>
+    <div class="field"><label>Token</label><input type="text" id="zapiToken" /></div>
+    <div class="field"><label>Client-Token (Segurança da conta)</label><input type="text" id="zapiClientToken" /></div>
+    <button class="btn-test" onclick="testarZapi()">Testar conexão</button>
+    <div class="test-result" id="test-zapi"></div>
+  </div>
+
+  <!-- Passo 3: Clinicorp -->
+  <div class="card step" data-step="3" style="display:none">
+    <h2>3. Clinicorp</h2>
+    <p class="desc">Configurações → Acesso Externo e Integrações → Integração via API.</p>
+    <div class="field"><label>Usuário API</label><input type="text" id="clinicorpApiUser" /></div>
+    <div class="field"><label>Token API</label><input type="password" id="clinicorpApiToken" /></div>
+    <button class="btn-test" onclick="testarClinicorp()">Testar conexão e buscar clínicas</button>
+    <div class="test-result" id="test-clinicorp"></div>
+    <div id="business-list"></div>
+  </div>
+
+  <!-- Passo 4: dados extras da Clinicorp -->
+  <div class="card step" data-step="4" style="display:none">
+    <h2>4. Link de Agendamento Online</h2>
+    <p class="desc">No sistema Clinicorp: Configurações → Acessar Clínicas → Agendamento Online. Copie a URL gerada (algo como agenda.link/online_scheduling/82588) e cole abaixo - só o código no final.</p>
+    <div class="field"><label>Code Link (ex: 82588)</label><input type="text" id="clinicorpCodeLink" /></div>
+    <div class="field"><label>Subscriber ID (opcional - deixe em branco se não souber)</label><input type="text" id="clinicorpSubscriberId" /></div>
+  </div>
+
+  <!-- Passo 5: dados da clínica -->
+  <div class="card step" data-step="5" style="display:none">
+    <h2>5. Dados da clínica</h2>
+    <p class="desc">Isso aparece nas respostas do bot para os pacientes.</p>
+    <div class="field"><label>Nome da clínica/consultório</label><input type="text" id="clinicName" /></div>
+    <div class="field"><label>Endereço completo</label><input type="text" id="address" /></div>
+    <div class="field"><label>Horário de funcionamento</label><textarea id="hours" placeholder="Segunda a sexta, das 9h às 18h. Sábado, das 9h às 14h."></textarea></div>
+    <div class="field"><label>Formas de pagamento</label><textarea id="paymentMethods" placeholder="Dinheiro, débito, crédito, Pix e boleto"></textarea></div>
+  </div>
+
+  <!-- Passo 6: profissionais -->
+  <div class="card step" data-step="6" style="display:none">
+    <h2>6. Profissionais</h2>
+    <p class="desc">Quem recebe os agendamentos por padrão, e quais especialistas só devem ser oferecidos em situações específicas.</p>
+    <div class="field"><label>Profissional padrão (recebe a maioria dos agendamentos)</label><input type="text" id="defaultProfessionalName" placeholder="Dra. Fulana" /></div>
+    <div id="specialist-list"></div>
+    <button class="btn-secondary" onclick="adicionarEspecialista()">+ Adicionar especialista</button>
+  </div>
+
+  <!-- Passo 7: segurança e finalização -->
+  <div class="card step" data-step="7" style="display:none">
+    <h2>7. Segurança e finalizar</h2>
+    <p class="desc">Enquanto estiver testando, recomendamos deixar só o seu número aqui - o bot ignora qualquer outro número até você remover esse filtro.</p>
+    <div class="field"><label>Números de teste permitidos (separados por vírgula, ou deixe vazio)</label><input type="text" id="allowedTestPhones" placeholder="5513999999999" /></div>
+    <div class="field"><label>Porta do servidor</label><input type="number" id="port" value="3000" /></div>
+    <button class="btn-primary" onclick="finalizar()" style="width:100%; padding: 14px;">Gerar configuração e finalizar</button>
+    <div class="test-result" id="test-final"></div>
+    <div id="proximos-passos" style="display:none; margin-top: 20px;"></div>
+  </div>
+
+  <div class="nav">
+    <button class="btn-secondary" id="btn-voltar" onclick="mudarPasso(-1)" style="display:none">Voltar</button>
+    <button class="btn-primary" id="btn-avancar" onclick="mudarPasso(1)" style="margin-left:auto">Avançar</button>
+  </div>
+</div>
+
+<script>
+let passoAtual = 1;
+const totalPassos = 7;
+let especialistas = [];
+
+function renderSteps() {
+  const container = document.getElementById("steps");
+  container.innerHTML = "";
+  for (let i = 1; i <= totalPassos; i++) {
+    const dot = document.createElement("div");
+    dot.className = "dot" + (i <= passoAtual ? " active" : "");
+    container.appendChild(dot);
+  }
+}
+
+function mudarPasso(delta) {
+  const novo = passoAtual + delta;
+  if (novo < 1 || novo > totalPassos) return;
+  document.querySelector(`.step[data-step="${passoAtual}"]`).style.display = "none";
+  passoAtual = novo;
+  document.querySelector(`.step[data-step="${passoAtual}"]`).style.display = "block";
+  document.getElementById("btn-voltar").style.display = passoAtual > 1 ? "inline-block" : "none";
+  document.getElementById("btn-avancar").style.display = passoAtual < totalPassos ? "inline-block" : "none";
+  renderSteps();
+  window.scrollTo(0, 0);
+}
+
+async function testarAnthropic() {
+  const el = document.getElementById("test-anthropic");
+  el.className = "test-result"; el.textContent = "Testando...";
+  el.style.display = "block";
+  const apiKey = document.getElementById("anthropicApiKey").value;
+  const res = await fetch("/api/testar/anthropic", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ apiKey }),
+  });
+  const data = await res.json();
+  el.className = "test-result " + (data.ok ? "ok" : "fail");
+  el.textContent = data.ok ? "✓ Conectado com sucesso!" : "✗ " + data.erro;
+}
+
+async function testarZapi() {
+  const el = document.getElementById("test-zapi");
+  el.className = "test-result"; el.textContent = "Testando...";
+  el.style.display = "block";
+  const instanceId = document.getElementById("zapiInstanceId").value;
+  const token = document.getElementById("zapiToken").value;
+  const clientToken = document.getElementById("zapiClientToken").value;
+  const res = await fetch("/api/testar/zapi", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ instanceId, token, clientToken }),
+  });
+  const data = await res.json();
+  el.className = "test-result " + (data.ok ? "ok" : "fail");
+  el.textContent = data.ok ? "✓ Conectado com sucesso!" : "✗ " + data.erro;
+}
+
+let clinicasEncontradas = [];
+let clinicaSelecionadaId = null;
+
+async function testarClinicorp() {
+  const el = document.getElementById("test-clinicorp");
+  el.className = "test-result"; el.textContent = "Testando...";
+  el.style.display = "block";
+  const apiUser = document.getElementById("clinicorpApiUser").value;
+  const apiToken = document.getElementById("clinicorpApiToken").value;
+  const res = await fetch("/api/testar/clinicorp", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ apiUser, apiToken }),
+  });
+  const data = await res.json();
+  el.className = "test-result " + (data.ok ? "ok" : "fail");
+  if (data.ok) {
+    el.textContent = `✓ Conectado! ${data.clinicas.length} clínica(s) encontrada(s) - selecione abaixo:`;
+    clinicasEncontradas = data.clinicas;
+    const container = document.getElementById("business-list");
+    container.innerHTML = "";
+    for (const c of data.clinicas) {
+      const div = document.createElement("div");
+      div.className = "business-option";
+      div.innerHTML = `<strong>${c.Name}</strong><br/>${c.Address || ""}`;
+      div.addEventListener("click", () => {
+        document.querySelectorAll(".business-option").forEach((o) => o.classList.remove("selected"));
+        div.classList.add("selected");
+        clinicaSelecionadaId = c.id;
+      });
+      container.appendChild(div);
+    }
+  } else {
+    el.textContent = "✗ " + data.erro;
+  }
+}
+
+function adicionarEspecialista(dados) {
+  const idx = especialistas.length;
+  especialistas.push(dados || { professionalName: "", specialty: "", triggerKeywords: "" });
+  renderEspecialistas();
+}
+
+function renderEspecialistas() {
+  const container = document.getElementById("specialist-list");
+  container.innerHTML = "";
+  especialistas.forEach((esp, idx) => {
+    const div = document.createElement("div");
+    div.className = "specialist-row";
+    div.innerHTML = `
+      <button class="remove" onclick="removerEspecialista(${idx})">Remover</button>
+      <div class="field"><label>Nome do profissional</label><input type="text" value="${esp.professionalName}" data-idx="${idx}" data-field="professionalName" oninput="atualizarEspecialista(event)" /></div>
+      <div class="field"><label>Especialidade</label><input type="text" value="${esp.specialty}" data-idx="${idx}" data-field="specialty" oninput="atualizarEspecialista(event)" placeholder="Ortodontia" /></div>
+      <div class="field"><label>Quando oferecer (palavras-chave separadas por vírgula)</label><input type="text" value="${esp.triggerKeywords}" data-idx="${idx}" data-field="triggerKeywords" oninput="atualizarEspecialista(event)" placeholder="aparelho, ortodontia" /></div>
+    `;
+    container.appendChild(div);
+  });
+}
+
+function atualizarEspecialista(e) {
+  const idx = e.target.dataset.idx;
+  const field = e.target.dataset.field;
+  especialistas[idx][field] = e.target.value;
+}
+
+function removerEspecialista(idx) {
+  especialistas.splice(idx, 1);
+  renderEspecialistas();
+}
+
+async function finalizar() {
+  const btn = document.querySelector('button[onclick="finalizar()"]');
+  btn.disabled = true; btn.textContent = "Gerando...";
+  const el = document.getElementById("test-final");
+
+  const payload = {
+    anthropicApiKey: document.getElementById("anthropicApiKey").value,
+    zapiInstanceId: document.getElementById("zapiInstanceId").value,
+    zapiToken: document.getElementById("zapiToken").value,
+    zapiClientToken: document.getElementById("zapiClientToken").value,
+    clinicorpApiUser: document.getElementById("clinicorpApiUser").value,
+    clinicorpApiToken: document.getElementById("clinicorpApiToken").value,
+    clinicorpSubscriberId: document.getElementById("clinicorpSubscriberId").value,
+    clinicorpBusinessId: clinicaSelecionadaId || "",
+    clinicorpCodeLink: document.getElementById("clinicorpCodeLink").value,
+    allowedTestPhones: document.getElementById("allowedTestPhones").value,
+    port: document.getElementById("port").value,
+    clinicName: document.getElementById("clinicName").value,
+    address: document.getElementById("address").value,
+    hours: document.getElementById("hours").value,
+    paymentMethods: document.getElementById("paymentMethods").value,
+    defaultProfessionalName: document.getElementById("defaultProfessionalName").value,
+    specialistRules: especialistas.map((e) => ({
+      professionalName: e.professionalName,
+      specialty: e.specialty,
+      triggerKeywords: e.triggerKeywords.split(",").map((k) => k.trim()).filter(Boolean),
+    })),
+  };
+
+  const res = await fetch("/api/finalizar", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  btn.disabled = false; btn.textContent = "Gerar configuração e finalizar";
+
+  if (data.ok) {
+    el.className = "test-result ok";
+    el.textContent = "✓ Configuração salva! Arquivo .env e config/clinic.json criados.";
+    document.getElementById("proximos-passos").style.display = "block";
+    document.getElementById("proximos-passos").innerHTML = `
+      <h2 style="font-size:16px">Próximos passos</h2>
+      <ol style="font-size:14px; color:var(--muted); line-height:1.8;">
+        <li>No terminal: <code>npm install</code> (se ainda não rodou nessa pasta)</li>
+        <li>Rode: <code>npm run dev</code></li>
+        <li>Configure o webhook na Z-API (Instâncias Web → sua instância → Webhooks → "Ao receber") com esta URL:<br/>
+          <code style="word-break:break-all">http://SEU_DOMINIO_PUBLICO/webhook/whatsapp?secret=${data.webhookSecret}</code></li>
+        <li>(Se ainda não tem domínio público, use o ngrok ou o Railway como já configuramos antes)</li>
+      </ol>
+    `;
+  } else {
+    el.className = "test-result fail";
+    el.textContent = "✗ " + data.erro;
+  }
+}
+
+renderSteps();
+</script>
+</body>
+</html>
