@@ -59,14 +59,16 @@ export function foiEnviadoPeloBot(phone, text) {
   const lista = data[phone];
   if (!lista) return false;
   const agora = Date.now();
-  const indice = lista.findIndex((m) => m.text === text && agora - m.sentAt < JANELA_ECO_MS);
-  if (indice === -1) return false;
-  // Consome a entrada assim que confirma o eco (remove da lista) - evita
-  // que a mesma entrada fique "sobrando" e gere confusao numa checagem
-  // futura com o mesmo texto (ex: bot manda a mesma mensagem padrao duas
-  // vezes em conversas diferentes).
-  lista.splice(indice, 1);
-  data[phone] = lista;
-  saveAll(data);
-  return true;
+  // NAO consome/remove a entrada ao confirmar o eco (chegou a ter essa
+  // logica, foi revertida). Se a Z-API, por conta propria, mandar o MESMO
+  // webhook de confirmacao duas vezes (bug/instabilidade do lado dela, fora
+  // do nosso controle - o nosso webhook ja responde instantaneamente, entao
+  // nao e reenvio por timeout nosso), consumir na primeira confirmacao
+  // fazia a SEGUNDA nao encontrar mais o registro e ser tratada por engano
+  // como mensagem manual - reproduzindo o mesmo bug de duplicacao que
+  // essa funcao existe pra evitar. Deixando a entrada ficar ate expirar
+  // sozinha pela janela de tempo e mais seguro: o unico "custo" e nao
+  // reconhecer um humano digitando por coincidencia o EXATO mesmo texto do
+  // bot dentro da janela - bem mais raro e bem menos grave.
+  return lista.some((m) => m.text === text && agora - m.sentAt < JANELA_ECO_MS);
 }
